@@ -82,3 +82,10 @@ with ProjectContextClient(
 HTTP failures raise GvprApiError with service, status, code and retryability metadata. Transport failures become retryable 503 errors. The SDK uses HTTPX timeouts; applications needing cancellation should bound the calling task or run the synchronous client in a worker thread.
 
 The SDK does not claim that target services are deployed or configured. Applications must configure Authentication Service token exchange, allowed audiences/scopes and production HTTPS service origins.
+
+
+## Project Context and File Sync
+
+`ProjectContextClient` reads immutable revisioned manifests and appends with optimistic concurrency. `FileSyncClient` creates durable synchronization sessions, inspects ordered operations and conflicts, resumes or cancels sessions, and applies actor-attributed conflict resolutions. Both clients receive the exact service audience and least-privilege scope through the application's `TokenProvider`; neither stores user credentials or retries mutations implicitly.
+
+File Sync upsert content is base64-encoded bytes (including the empty string for a zero-byte file). Deletes require a concrete base remote ETag. Supply a stable request ID for idempotent creation and the current Project Context revision as `base_revision`. Use `GvprApiError` to distinguish authorization, conflict, and retryable dependency failures.
