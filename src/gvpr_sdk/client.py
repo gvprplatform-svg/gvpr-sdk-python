@@ -9,7 +9,6 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Literal, TypeAlias
 from urllib.parse import quote, urlencode
-from uuid import UUID
 
 import httpx
 
@@ -48,7 +47,7 @@ def _origin(value: str, label: str) -> str:
         raise ValueError(f"{label} must be an origin without credentials, path, query or fragment.")
     if url.host.endswith(".example.invalid") or url.host == "example.invalid":
         raise ValueError(f"{label} still points to a placeholder host.")
-    return str(url.copy_with(path="", query=None, fragment=None)).rstrip("/")
+    return str(url).rstrip("/")
 
 
 def _scope_path(scope: TenantScope) -> str:
