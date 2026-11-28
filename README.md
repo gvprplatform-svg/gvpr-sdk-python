@@ -1,6 +1,6 @@
 # GVPR Python SDK
 
-Typed synchronous Python client for the GVPR Execution API and Virtual Filesystem API. Supports Python 3.11+ and uses HTTPX.
+Typed synchronous Python clients for the GVPR Project Context API, Execution API and Virtual Filesystem API. Supports Python 3.11+ and uses HTTPX.
 
 ## Install
 
@@ -49,11 +49,32 @@ with GvprClient(
     client.restore_snapshot(scope, snapshot.id)
 ```
 
+## Project Context
+
+`ProjectContextClient` uses the dedicated `gavlix-project-context-service` audience with `project:read` for reads and `project:write` for appends. Writes require a non-negative expected revision and caller-provided idempotency request ID. The client validates manifest bounds, URI schemes and sensitive metadata and never retries mutations.
+
+```python
+from uuid import uuid4
+from gvpr_sdk import ProjectContextClient
+
+with ProjectContextClient(
+    project_context_url="https://project-context.example.com",
+    token_provider=token_provider,
+) as context:
+    current = context.get_snapshot(organization_id, project_id)
+    next_snapshot = context.put_snapshot(
+        organization_id, project_id,
+        expected_revision=current["revision"],
+        request_id=str(uuid4()),
+        manifest={"schema_version": 1, "entries": []},
+    )
+```
+
 ## API coverage
 
 - Execution create, get, attach and cancel through Execution API.
 - VFS list/read/write/delete with strong ETag compare-and-swap.
-- Snapshot create/list/get/restore.
+- Snapshot create/list/get/restore.\n- Project Context current/historical reads and immutable revision appends.
 - Tenant and workspace scoping is mandatory for every operation.
 
 HTTP failures raise GvprApiError with service, status, code and retryability metadata. Transport failures become retryable 503 errors. The SDK uses HTTPX timeouts; applications needing cancellation should bound the calling task or run the synchronous client in a worker thread.
