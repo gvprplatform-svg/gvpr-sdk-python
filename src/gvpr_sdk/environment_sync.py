@@ -46,7 +46,7 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Environment Sync request ID is invalid.")
     if not isinstance(request["resolution_id"], str) or not _UUID.fullmatch(request["resolution_id"]):
         raise TypeError("Resolution ID must be a UUID.")
-    if not isinstance(request["name"], str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", request["name"]):
+    if not isinstance(request["name"], str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", request["name"]):
         raise TypeError("Environment name is invalid.")
     if not isinstance(request["version"], str) or not _VERSION.fullmatch(request["version"]):
         raise TypeError("Environment version must be semantic version X.Y.Z.")
