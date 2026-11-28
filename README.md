@@ -114,3 +114,28 @@ with SourceControlClient(
 ## Environment Discovery
 
 `EnvironmentDiscoveryClient` submits bounded, client-selected manifest and lockfile bytes for static parsing. The SDK computes SHA-256 digests and base64 encodes file bytes; it never runs package managers or project scripts. Supply a token provider for audience `gavlix-environment-discovery-service` with `environment:discover`, `workspace:read` and `authorization:check` scopes. The client rejects absolute/traversal paths, duplicate paths, credential-bearing files, more than 10 MiB per file, more than 4,096 files, and more than 40 MiB total content.
+
+
+## Environment Resolution
+
+\`EnvironmentResolutionClient\` creates and retrieves immutable tenant-scoped resolution results from \`gavlix-environment-resolution-service\`. Configure \`resolution_url\` and a token provider for audience \`gavlix-environment-resolution-service\` with \`environment:resolve\`. The SDK validates request IDs, discovery UUIDs, target OS/architecture/execution mode, supported runtimes, npm/GVPR package coordinates and bounded SemVer constraint strings. The service remains authoritative for solving and returns explicit unresolved diagnostics for unsupported ecosystems or incompatible artifacts. A 409 in-progress response preserves its \`Retry-After\` value on \`GvprApiError\`.
+
+\`\`\`python
+from uuid import uuid4
+from gvpr_sdk import EnvironmentResolutionClient
+
+with EnvironmentResolutionClient(
+    resolution_url="https://environment-resolution.example.com",
+    token_provider=token_provider,
+) as resolver:
+    result = resolver.create(
+        organization_id, project_id, workspace_id,
+        request={
+            "request_id": str(uuid4()),
+            "discovery_id": discovery_id,
+            "target": {"os": "linux", "arch": "amd64"},  # defaults to local-process
+        },
+    )
+\`\`\`
+
+A resolved result is a candidate, not an approved environment. The SDK does not publish Environment Registry revisions or bypass Environment Governance; publication requires a policy-complete manifest submitted through the Registry workflow.
