@@ -58,13 +58,10 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(policy.get("image_digest"), str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", policy["image_digest"]):
         raise TypeError("An immutable SHA-256 OCI image digest is required.")
     network = policy.get("network")
-    if not isinstance(network, Mapping) or network.get("mode") not in {"disabled", "restricted", "enabled"} or set(network) - {"mode", "allowlist"}:
+    if not isinstance(network, Mapping) or network.get("mode") != "disabled" or set(network) != {"mode"}:
         raise TypeError("Environment Sync network policy is invalid.")
-    allowlist = network.get("allowlist", [])
-    if not isinstance(allowlist, list) or len(allowlist) > 128 or len(set(allowlist)) != len(allowlist) or any(not isinstance(x, str) or not x or len(x) > 253 for x in allowlist):
-        raise TypeError("Environment Sync network allowlist is invalid.")
     resources = policy.get("resources")
-    bounds = {"cpu_millis": (1, 64000), "memory_mib": (16, 1048576), "pids_limit": (1, 65536), "timeout_seconds": (1, 86400)}
+    bounds = {"cpu_millis": (100, 8000), "memory_mib": (128, 8192), "pids_limit": (16, 2048), "timeout_seconds": (1, 420)}
     if not isinstance(resources, Mapping) or set(resources) != set(bounds):
         raise TypeError("All four bounded resource limits are required.")
     for key, (minimum, maximum) in bounds.items():
