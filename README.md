@@ -139,3 +139,8 @@ with EnvironmentResolutionClient(
 \`\`\`
 
 A resolved result is a candidate, not an approved environment. The SDK does not publish Environment Registry revisions or bypass Environment Governance; publication requires a policy-complete manifest submitted through the Registry workflow.
+
+
+### Environment Registry
+
+Use `EnvironmentRegistryClient.publish_from_resolution` with a workspace-bound `resolution_id` and a policy-complete OCI image/resource/network manifest. The SDK requests both `environment:publish` and `environment:resolve`; the Registry fetches the immutable resolution, derives runtime/package artifact IDs, SHA-256 digests and sizes, then requires Environment Governance approval before activation. The client cannot override source provenance or the resolved dependency graph. `EnvironmentRegistryClient.get` reads an active immutable version with `environment:read`.
