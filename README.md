@@ -89,3 +89,23 @@ The SDK does not claim that target services are deployed or configured. Applicat
 `ProjectContextClient` reads immutable revisioned manifests and appends with optimistic concurrency. `FileSyncClient` creates durable synchronization sessions, inspects ordered operations and conflicts, resumes or cancels sessions, and applies actor-attributed conflict resolutions. Both clients receive the exact service audience and least-privilege scope through the application's `TokenProvider`; neither stores user credentials or retries mutations implicitly.
 
 File Sync upsert content is base64-encoded bytes (including the empty string for a zero-byte file). Deletes require a concrete base remote ETag. Supply a stable request ID for idempotent creation and the current Project Context revision as `base_revision`. Use `GvprApiError` to distinguish authorization, conflict, and retryable dependency failures.
+
+
+## Source Control Integration
+
+`SourceControlClient` exposes tenant-scoped GitHub, GitLab and Bitbucket connection management, branch/commit listing, branch creation and conditional file commits. Supply a token provider that returns a user-delegated token for audience `gavlix-source-control-integration-service` and the requested `source-control:read` or `source-control:write` scope. Provider credentials are submitted to Source Control Integration for encrypted storage and are never persisted by this SDK. Mutating operations require caller-supplied stable request IDs; the SDK does not automatically retry writes.
+
+```python
+from gvpr_sdk import SourceControlClient
+
+with SourceControlClient(
+    source_control_url="https://source-control.example.com",
+    token_provider=token_provider,
+) as source_control:
+    connection = source_control.create_connection(
+        organization_id, project_id,
+        provider="github", owner="acme", repository="app",
+        access_token=provider_token, webhook_secret=webhook_secret,
+    )
+    branches = source_control.list_branches(organization_id, project_id, connection["id"])
+```
