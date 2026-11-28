@@ -59,7 +59,7 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Resolution target OS or architecture is invalid.")
     if target.get("execution_mode") is not None and target["execution_mode"] not in _MODES:
         raise TypeError("Resolution execution mode is invalid.")
-    if target.get("libc") is not None and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
+    if target.get("libc") is not None and target["libc"] not in {"glibc", "musl", "msvc", "mingw", "libSystem"}:
         raise TypeError("Resolution target C runtime is invalid.")
     if target.get("abi") is not None and (not isinstance(target["abi"], str) or len(target["abi"]) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in target["abi"])):
         raise TypeError("Resolution target ABI is invalid.")
