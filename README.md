@@ -44,7 +44,8 @@ with GvprClient(
 ) as client:
     files = client.list_files(scope, prefix="src/", limit=200)
     current = client.read_file(scope, "src/main.py")
-    client.write_file(scope, "src/main.py", b"print('GVPR')\n", expected_version=current.version)
+    client.write_file(scope, "src/main.py", b"print('GVPR')
+", expected_version=current.version)
     snapshot = client.create_snapshot(scope)
     client.restore_snapshot(scope, snapshot.id)
 ```
@@ -74,7 +75,8 @@ with ProjectContextClient(
 
 - Execution create, get, attach and cancel through Execution API.
 - VFS list/read/write/delete with strong ETag compare-and-swap.
-- Snapshot create/list/get/restore.\n- Project Context current/historical reads and immutable revision appends.
+- Snapshot create/list/get/restore.
+- Project Context current/historical reads and immutable revision appends.
 - Tenant and workspace scoping is mandatory for every operation.
 
 HTTP failures raise GvprApiError with service, status, code and retryability metadata. Transport failures become retryable 503 errors. The SDK uses HTTPX timeouts; applications needing cancellation should bound the calling task or run the synchronous client in a worker thread.
