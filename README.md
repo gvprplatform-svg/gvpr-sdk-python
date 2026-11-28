@@ -109,3 +109,8 @@ with SourceControlClient(
     )
     branches = source_control.list_branches(organization_id, project_id, connection["id"])
 ```
+
+
+## Environment Discovery
+
+`EnvironmentDiscoveryClient` submits bounded, client-selected manifest and lockfile bytes for static parsing. The SDK computes SHA-256 digests and base64 encodes file bytes; it never runs package managers or project scripts. Supply a token provider for audience `gavlix-environment-discovery-service` with `environment:discover`, `workspace:read` and `authorization:check` scopes. The client rejects absolute/traversal paths, duplicate paths, credential-bearing files, more than 10 MiB per file, more than 4,096 files, and more than 40 MiB total content.
