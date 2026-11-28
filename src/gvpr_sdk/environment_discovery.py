@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import re
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import PurePosixPath
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+from .errors import GvprApiError
+
+EnvironmentDiscoveryTokenProvider = Callable[[str, Sequence[str]], str]
+_AUDIENCE = "gavlix-environment-discovery-service"
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_SENSITIVE = {".aws", ".ssh", "secrets", "credentials"}
+
+
+def _sensitive(path: str) -> bool:
+    parts = path.lower().split("/")
+    name = parts[-1]
+    if any(part in _SENSITIVE for part in parts):
+        return True
+    if name == ".env" or name.startswith(".env.") and name not in {".env.example", ".env.sample"}:
+        return True
+    if name in {".npmrc", ".pypirc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519"}:
+        return True
+    return name.endswith((".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"))
+
+
+def _relative_path(value: str) -> str:
+    if (not isinstance(value, str) or not value or len(value.encode("utf-8")) > 1024
+            or value.startswith("/") or "\\" in value or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+            or any(part in {"", ".", ".."} for part in value.split("/"))):
+        raise TypeError("Discovery file path must be a normalized project-relative path.")
+    if PurePosixPath(value).is_absolute() or len(value) > 1 and value[1] == ":":
+        raise TypeError("Discovery file path must not be absolute.")
+    if _sensitive(value):
+        raise TypeError("Credential-bearing paths are not accepted for environment discovery.")
+    return value
+
+
+class EnvironmentDiscoveryClient:
+    """Static, read-only manifest discovery; never executes project code or package managers."""
+
+    def __init__(self, *, discovery_url: str, token_provider: EnvironmentDiscoveryTokenProvider,
+                 timeout: float = 60.0, transport: httpx.BaseTransport | None = None,
+                 client: httpx.Client | None = None) -> None:
+        url = httpx.URL(discovery_url)
+        loopback = url.host in {"localhost", "127.0.0.1", "::1", "[::1]"}
+        if url.scheme != "https" and not (url.scheme == "http" and loopback):
+            raise ValueError("Environment Discovery URL must use HTTPS outside loopback development.")
+        if url.username or url.password or url.path not in ("", "/") or url.query or url.fragment:
+            raise ValueError("Environment Discovery URL must be an origin without credentials, path, query or fragment.")
+        if timeout <= 0:
+            raise ValueError("timeout must be positive.")
+        self._origin = str(url).rstrip("/")
+        self._token_provider = token_provider
+        self._owns_client = client is None
+        self._client = client or httpx.Client(timeout=httpx.Timeout(timeout), follow_redirects=False,
+                                              trust_env=False, transport=transport)
+        self._client.cookies.clear()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> EnvironmentDiscoveryClient:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def _request(self, method: str, path: str, body: Mapping[str, Any] | None = None) -> Any:
+        token = self._token_provider(_AUDIENCE, ("environment:discover",))
+        if not isinstance(token, str) or not token or token.strip() != token:
+            raise TypeError("Token provider returned an invalid Environment Discovery token.")
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Cache-Control": "no-store"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        try:
+            response = self._client.request(method, self._origin + path, json=body, headers=headers,
+                                            follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise GvprApiError("environment-discovery", 503, "transport_unavailable", str(exc)) from exc
+        self._client.cookies.clear()
+        if response.status_code < 200 or response.status_code >= 300:
+            code, message = "request_failed", response.text[:2048] or "Environment Discovery request failed."
+            try:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    code = payload.get("error", code) if isinstance(payload.get("error"), str) else code
+                    message = payload.get("message", message) if isinstance(payload.get("message"), str) else message
+            except ValueError:
+                pass
+            raise GvprApiError("environment-discovery", response.status_code, code, message)
+        try:
+            value = response.json()
+        except ValueError as exc:
+            raise GvprApiError("environment-discovery", 502, "invalid_response", "Malformed discovery response.") from exc
+        if not isinstance(value, dict):
+            raise GvprApiError("environment-discovery", 502, "invalid_response", "Invalid discovery response.")
+        return value
+
+    def create(self, organization_id: str, project_id: str, workspace_id: str, *,
+               request_id: str, files: Sequence[Mapping[str, Any]],
+               source_revision: str = "",
+               runtime_observations: Sequence[Mapping[str, str]] = ()) -> dict[str, Any]:
+        if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id)):
+            raise TypeError("Organization, project and workspace IDs must be UUIDs.")
+        if not isinstance(request_id, str) or not _REQUEST_ID.fullmatch(request_id):
+            raise TypeError("Discovery request ID is invalid.")
+        if not isinstance(source_revision, str) or len(source_revision) > 512 or any(ch in source_revision for ch in "\r\n\x00"):
+            raise TypeError("Source revision is invalid.")
+        if not 1 <= len(files) <= 4096 or len(runtime_observations) > 64:
+            raise TypeError("Discovery file or runtime observation count is outside limits.")
+        encoded_files: list[dict[str, str]] = []
+        total = 0
+        seen: set[str] = set()
+        for item in files:
+            path = _relative_path(item["path"])
+            if path in seen:
+                raise TypeError("Discovery file paths must be unique.")
+            seen.add(path)
+            data = item["content"]
+            if not isinstance(data, bytes) or len(data) > 10 * 1024 * 1024:
+                raise TypeError("Discovery file content must be bytes no larger than 10 MiB.")
+            total += len(data)
+            if total > 40 * 1024 * 1024:
+                raise TypeError("Discovery content exceeds the 40 MiB total limit.")
+            encoded_files.append({"path": path, "content_base64": base64.b64encode(data).decode("ascii"),
+                                  "sha256": hashlib.sha256(data).hexdigest()})
+        body = {"request_id": request_id, "workspace_id": workspace_id, "source_revision": source_revision,
+                "files": encoded_files, "runtime_observations": list(runtime_observations)}
+        return self._request("POST", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries", body)
+
+    def get(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> dict[str, Any]:
+        if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id, discovery_id)):
+            raise TypeError("Organization, project, workspace and discovery IDs must be UUIDs.")
+        return self._request("GET", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries/{quote(discovery_id)}")
