@@ -21,9 +21,9 @@ from .types import (
 TokenProvider: TypeAlias = Callable[[str, Sequence[str]], str]
 _EXEC_AUD = "gavlix-execution-api-service"
 _VFS_AUD = "gavlix-virtual-filesystem-service"
-_EXEC_CREATE = ("execution:create", "session:create")
-_EXEC_READ = ("execution:read", "session:read")
-_EXEC_CANCEL = ("execution:cancel", "session:cancel")
+_EXEC_CREATE = ("execution:create",)
+_EXEC_READ = ("execution:read",)
+_EXEC_CANCEL = ("execution:cancel",)
 _VFS_READ = ("vfs:file:read", "workspace:read", "authorization:check")
 _VFS_WRITE = ("vfs:file:write", "workspace:read", "authorization:check", "project:write")
 _VFS_SNAPSHOT_CREATE = ("vfs:snapshot:create", "workspace:read", "authorization:check", "project:write")
@@ -219,7 +219,7 @@ class GvprClient:
             raise TypeError("environment_version must be semantic version X.Y.Z.")
         if not isinstance(argv, list) or not 1 <= len(argv) <= 128 or not isinstance(argv[0], str) or not argv[0]:
             raise TypeError("argv must contain 1–128 strings and a non-empty executable.")
-        if any(not isinstance(arg, str) or len(arg.encode("utf-8")) > 4096 or chr(0) in arg for arg in argv):
+        if any(not isinstance(arg, str) or len(arg) > 4096 or chr(0) in arg for arg in argv):
             raise TypeError("argv contains an invalid argument.")
         if not isinstance(key, str) or not _IDEMPOTENCY.fullmatch(key):
             raise TypeError("idempotency_key is invalid.")

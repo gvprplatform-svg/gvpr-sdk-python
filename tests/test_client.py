@@ -34,7 +34,7 @@ def make_client(handler):
     return client, requests, seen_tokens
 
 
-def test_execution_create_requests_execution_and_session_scopes():
+def test_execution_create_requests_only_execution_api_scope():
     def handler(request):
         assert request.url.path.endswith("/executions")
         assert json.loads(request.content)["idempotency_key"] == "idem-1"
@@ -45,7 +45,7 @@ def test_execution_create_requests_execution_and_session_scopes():
         "argv": ["python", "-V"], "idempotency_key": "idem-1",
     })
     assert result["status"] == "QUEUED"
-    assert tokens[0] == ("gavlix-execution-api-service", ("execution:create", "session:create"))
+    assert tokens[0] == ("gavlix-execution-api-service", ("execution:create",))
     assert requests[0].headers["Authorization"] == "Bearer user-delegated-token"
     assert "cookie" not in requests[0].headers
     client.close()
@@ -116,3 +116,19 @@ def test_invalid_service_origins_fail_closed():
             virtual_filesystem_url="https://vfs.test",
             token_provider=lambda *_: "token",
         )
+
+
+def test_execution_argv_uses_unicode_codepoint_limit():
+    def handler(request):
+        return httpx.Response(202, json={"id": SNAPSHOT, "status": "QUEUED"})
+    client, requests, _ = make_client(handler)
+    accepted = {
+        "environment_name": "python", "environment_version": "3.12.0",
+        "argv": ["python", "界" * 4096], "idempotency_key": "idem-unicode",
+    }
+    assert client.create_execution(SCOPE, accepted)["status"] == "QUEUED"
+    rejected = {**accepted, "argv": ["python", "界" * 4097], "idempotency_key": "idem-too-long"}
+    with pytest.raises(TypeError):
+        client.create_execution(SCOPE, rejected)
+    assert len(requests) == 1
+    client.close()
