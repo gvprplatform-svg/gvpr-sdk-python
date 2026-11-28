@@ -76,6 +76,8 @@ def test_project_context_rejects_bad_scope_and_sensitive_metadata():
             "schema_version": 1, "entries": [{"kind": "file", "uri": "gavlix://vfs/file/1", "metadata": {"api_key": "secret"}}]
         })
     with pytest.raises(TypeError):
+        client.put_snapshot(ORG, PROJECT, expected_revision=0, request_id="req-2", manifest={"schema_version": 1, "entries": [], "metadata": {"private_key": "secret"}})
+    with pytest.raises(TypeError):
         client.put_snapshot(ORG, PROJECT, expected_revision=0, request_id="req-2", manifest={"schema_version": 1, "entries": [{"kind": "file", "uri": "https://"}]})
     client.close()
 
