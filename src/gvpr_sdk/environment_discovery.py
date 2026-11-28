@@ -75,7 +75,7 @@ class EnvironmentDiscoveryClient:
         self.close()
 
     def _request(self, method: str, path: str, body: Mapping[str, Any] | None = None) -> Any:
-        token = self._token_provider(_AUDIENCE, ("environment:discover",))
+        token = self._token_provider(_AUDIENCE, ("environment:discover", "workspace:read", "authorization:check"))
         if not isinstance(token, str) or not token or token.strip() != token:
             raise TypeError("Token provider returned an invalid Environment Discovery token.")
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Cache-Control": "no-store"}
