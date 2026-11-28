@@ -42,6 +42,9 @@ def _resource_path(organization_id: str, project_id: str) -> str:
 def _validate_manifest(manifest: Mapping[str, Any]) -> None:
     if not isinstance(manifest, Mapping) or manifest.get("schema_version") != 1:
         raise TypeError("Project Context manifest must use schema version 1.")
+    metadata = manifest.get("metadata")
+    if metadata is not None and (not isinstance(metadata, Mapping) or _sensitive_metadata(metadata)):
+        raise TypeError("Project Context manifest metadata must be a non-sensitive object.")
     entries = manifest.get("entries")
     if not isinstance(entries, list) or len(entries) > 4096:
         raise TypeError("Project Context manifest must contain at most 4096 entries.")
