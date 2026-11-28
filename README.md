@@ -144,3 +144,35 @@ A resolved result is a candidate, not an approved environment. The SDK does not 
 ### Environment Registry
 
 Use `EnvironmentRegistryClient.publish_from_resolution` with a workspace-bound `resolution_id` and a policy-complete OCI image/resource/network manifest. The SDK requests both `environment:publish` and `environment:resolve`; the Registry fetches the immutable resolution, derives runtime/package artifact IDs, SHA-256 digests and sizes, then requires Environment Governance approval before activation. The client cannot override source provenance or the resolved dependency graph. `EnvironmentRegistryClient.get` reads an active immutable version with `environment:read`.
+
+## Environment Sync
+
+`EnvironmentSyncClient` creates and inspects durable environment publication sessions using the `gavlix-environment-sync-service` audience. Mutations request `environment:sync`; reads request `environment:sync:read`. The request contains an immutable resolution ID and Registry policy metadata only. Do not send source code, package graphs, credentials or secret values. Registry fetches the immutable resolution and Governance controls activation.
+
+```python
+from uuid import uuid4
+from gvpr_sdk import EnvironmentSyncClient
+
+with EnvironmentSyncClient(
+    environment_sync_url="https://environment-sync.example.com",
+    token_provider=token_provider,
+) as sync:
+    session = sync.create(
+        organization_id, project_id, workspace_id,
+        {
+            "request_id": str(uuid4()),
+            "resolution_id": resolution_id,
+            "name": "development",
+            "version": "1.0.0",
+            "policy": {
+                "image": "ghcr.io/acme/runtime",
+                "image_digest": "sha256:" + "a" * 64,
+                "network": {"mode": "disabled"},
+                "resources": {"cpu_millis": 1000, "memory_mib": 512, "pids_limit": 128, "timeout_seconds": 300},
+                "secret_refs": {},
+            },
+        },
+    )
+```
+
+Sessions support read, resume and cooperative cancellation. Cancellation cannot roll back an already activated immutable Registry version. Mutations are never retried automatically.
