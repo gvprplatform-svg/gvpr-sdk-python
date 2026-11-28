@@ -1,0 +1,151 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+from .errors import GvprApiError
+
+EnvironmentResolutionTokenProvider = Callable[[str, Sequence[str]], str]
+_AUDIENCE = "gavlix-environment-resolution-service"
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_RANGE = re.compile(r"^[0-9A-Za-z.*+<>=~^|,\s-]{1,128}$")
+_RUNTIMES = {"python", "node", "go", "rust", "java", "ruby", "php", "dotnet", "deno", "bun"}
+_MODES = {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}
+_SCOPES = {"runtime", "development", "optional", "peer"}
+
+
+def _origin(value: str) -> str:
+    try:
+        url = httpx.URL(value)
+    except Exception as exc:
+        raise ValueError("Environment Resolution URL must be a valid origin.") from exc
+    loopback = url.host in {"localhost", "127.0.0.1", "::1", "[::1]"}
+    if url.scheme != "https" and not (url.scheme == "http" and loopback):
+        raise ValueError("Environment Resolution URL must use HTTPS outside loopback development.")
+    if url.username or url.password or url.path not in ("", "/") or url.query or url.fragment:
+        raise ValueError("Environment Resolution URL must be an origin without credentials, path, query or fragment.")
+    if url.host.endswith(".example.invalid") or url.host == "example.invalid":
+        raise ValueError("Environment Resolution URL still points to a placeholder host.")
+    return str(url).rstrip("/")
+
+
+def _scope_path(org: str, project: str, workspace: str) -> str:
+    if not all(_UUID.fullmatch(value) for value in (org, project, workspace)):
+        raise TypeError("Organization, project and workspace IDs must be UUIDs.")
+    return f"/v1/organizations/{org}/projects/{project}/workspaces/{workspace}/environment-resolutions"
+
+
+def _valid_package(ecosystem: str, name: str) -> bool:
+    if ecosystem == "gvpr":
+        return bool(re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,127}/[a-z0-9][a-z0-9._-]{0,127}", name))
+    if ecosystem == "npm":
+        return bool(re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]{0,127}/)?[a-z0-9][a-z0-9._-]{0,127}", name))
+    return False
+
+
+def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
+    request = dict(value)
+    if not isinstance(request.get("request_id"), str) or not _REQUEST_ID.fullmatch(request["request_id"]):
+        raise TypeError("Resolution request ID is invalid.")
+    if not isinstance(request.get("discovery_id"), str) or not _UUID.fullmatch(request["discovery_id"]):
+        raise TypeError("Discovery ID must be a UUID.")
+    target = request.get("target")
+    if not isinstance(target, Mapping) or target.get("os") not in {"linux", "windows", "darwin"} or target.get("arch") not in {"amd64", "arm64", "arm", "386"}:
+        raise TypeError("Resolution target OS or architecture is invalid.")
+    if target.get("execution_mode") is not None and target["execution_mode"] not in _MODES:
+        raise TypeError("Resolution execution mode is invalid.")
+    if target.get("libc") is not None and target["libc"] not in {"glibc", "musl", "msvc", "mingw", "libSystem"}:
+        raise TypeError("Resolution target C runtime is invalid.")
+    if target.get("abi") is not None and (not isinstance(target["abi"], str) or len(target["abi"]) > 128 or any(ord(ch) < 32 or ord(ch) == 127 for ch in target["abi"])):
+        raise TypeError("Resolution target ABI is invalid.")
+    runtimes = request.get("runtime_overrides", [])
+    packages = request.get("package_overrides", [])
+    if not isinstance(runtimes, list) or len(runtimes) > 16:
+        raise TypeError("At most 16 runtime overrides are allowed.")
+    if not isinstance(packages, list) or len(packages) > 512:
+        raise TypeError("At most 512 package overrides are allowed.")
+    for item in runtimes:
+        if not isinstance(item, Mapping) or item.get("name") not in _RUNTIMES or not isinstance(item.get("constraint"), str) or not _RANGE.fullmatch(item["constraint"]):
+            raise TypeError("Runtime override must use a supported runtime and SemVer constraint.")
+    for item in packages:
+        if not isinstance(item, Mapping) or item.get("ecosystem") not in {"gvpr", "npm"} or not isinstance(item.get("name"), str) or not _valid_package(item["ecosystem"], item["name"]) or not isinstance(item.get("constraint"), str) or not _RANGE.fullmatch(item["constraint"]) or (item.get("scope") is not None and item["scope"] not in _SCOPES):
+            raise TypeError("Package override must use a supported npm or GVPR coordinate and SemVer constraint.")
+    return request
+
+
+class EnvironmentResolutionClient:
+    """Tenant-scoped immutable environment solver client; never publishes or approves environments."""
+
+    def __init__(self, *, resolution_url: str, token_provider: EnvironmentResolutionTokenProvider,
+                 timeout: float = 30.0, transport: httpx.BaseTransport | None = None,
+                 client: httpx.Client | None = None) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive.")
+        self._origin = _origin(resolution_url)
+        self._token_provider = token_provider
+        self._owns_client = client is None
+        self._client = client or httpx.Client(timeout=httpx.Timeout(timeout), follow_redirects=False,
+                                              trust_env=False, transport=transport)
+        self._client.cookies.clear()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> EnvironmentResolutionClient:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def _request(self, method: str, path: str, body: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        token = self._token_provider(_AUDIENCE, ("environment:resolve",))
+        if not isinstance(token, str) or not token or token.strip() != token:
+            raise TypeError("Token provider returned an invalid Environment Resolution token.")
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Cache-Control": "no-store"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        try:
+            response = self._client.request(method, self._origin + path, json=body, headers=headers,
+                                            follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise GvprApiError("environment-resolution", 503, "transport_unavailable", str(exc)) from exc
+        self._client.cookies.clear()
+        if len(response.content) > 2 * 1024 * 1024:
+            raise GvprApiError("environment-resolution", 502, "response_too_large", "Environment Resolution response exceeded 2 MiB.")
+        if response.status_code < 200 or response.status_code >= 300:
+            code, message = "request_failed", response.text[:2048] or "Environment Resolution request failed."
+            try:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    if isinstance(payload.get("error"), str):
+                        code = payload["error"]
+                    if isinstance(payload.get("message"), str):
+                        message = payload["message"]
+            except ValueError:
+                pass
+            retry_after = response.headers.get("Retry-After")
+            retry_seconds = int(retry_after) if retry_after and retry_after.isdigit() else None
+            raise GvprApiError("environment-resolution", response.status_code, code, message, retry_seconds)
+        try:
+            value = response.json()
+        except ValueError as exc:
+            raise GvprApiError("environment-resolution", 502, "invalid_response", "Malformed Environment Resolution response.") from exc
+        if not isinstance(value, dict) or value.get("schema_version") != "gvpr.environment-resolution/v1":
+            raise GvprApiError("environment-resolution", 502, "invalid_response", "Invalid Environment Resolution response.")
+        return value
+
+    def create(self, organization_id: str, project_id: str, workspace_id: str,
+               request: Mapping[str, Any]) -> dict[str, Any]:
+        body = _validate_request(request)
+        return self._request("POST", _scope_path(organization_id, project_id, workspace_id), body)
+
+    def get(self, organization_id: str, project_id: str, workspace_id: str, resolution_id: str) -> dict[str, Any]:
+        if not isinstance(resolution_id, str) or not _UUID.fullmatch(resolution_id):
+            raise TypeError("Resolution ID must be a UUID.")
+        return self._request("GET", _scope_path(organization_id, project_id, workspace_id) + "/" + quote(resolution_id, safe=""))
