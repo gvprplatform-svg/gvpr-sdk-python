@@ -56,3 +56,15 @@ def test_resolution_preserves_retry_after_for_active_lease():
     assert raised.value.status==409
     assert raised.value.retryable is True
     assert raised.value.retry_after_seconds==2
+
+
+def test_resolution_target_and_reserved_namespace_validation_match_contract():
+    from gvpr_sdk.environment_resolution import _validate_request
+    valid={"request_id":"resolve-1","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64","libc":"none","abi":"x"*64}}
+    assert _validate_request(valid)["target"]["libc"]=="none"
+    invalid={**valid,"target":{**valid["target"],"abi":"x"*65}}
+    with pytest.raises(TypeError):
+        _validate_request(invalid)
+    invalid_package={"request_id":"resolve-2","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"},"package_overrides":[{"ecosystem":"gvpr","name":"npm/express","constraint":"^4.0.0"}]}
+    with pytest.raises(TypeError):
+        _validate_request(invalid_package)
