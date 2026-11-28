@@ -54,7 +54,7 @@ def _validate_manifest(manifest: Mapping[str, Any]) -> None:
         parsed = urlsplit(uri)
         if parsed.scheme and parsed.scheme not in {"https", "gavlix", "git"}:
             raise TypeError("Project Context URI scheme is not supported.")
-        if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment:
+        if parsed.username is not None or parsed.password is not None or parsed.query or parsed.fragment or "://" in uri and not parsed.netloc:
             raise TypeError("Project Context URI must not contain credentials, query or fragment.")
         digest = entry.get("digest")
         if digest is not None and (not isinstance(digest, str) or not _DIGEST.fullmatch(digest)):
