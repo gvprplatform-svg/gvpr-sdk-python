@@ -72,7 +72,7 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(refs, Mapping) or len(refs) > 128:
         raise TypeError("secret_refs must be an explicit object.")
     for key, ref in refs.items():
-        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", key) or not isinstance(ref, str) or not ref or len(ref) > 512:
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,127}", key) or not isinstance(ref, str) or not re.fullmatch(r"(vault|secret)://[A-Za-z0-9/_-]+", ref) or len(ref) > 512:
             raise TypeError("Secret references must be bounded references, never secret values.")
     executables = policy.get("executables", {})
     if not isinstance(executables, Mapping) or len(executables) > 256:
