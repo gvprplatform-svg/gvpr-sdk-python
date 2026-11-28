@@ -1,4 +1,61 @@
-﻿# gvpr-sdk-python
+# GVPR Python SDK
 
-Gavlix platform repository.
+Typed synchronous Python client for the GVPR Execution API and Virtual Filesystem API. Supports Python 3.11+ and uses HTTPX.
 
+## Install
+
+```sh
+pip install gvpr-sdk
+```
+
+For development:
+
+```sh
+pip install -e '.[test]'
+pytest
+```
+
+## Authentication and security
+
+The application supplies a synchronous token provider. The SDK never stores credentials, refresh tokens, client secrets or signing keys.
+
+The token provider receives the exact service audience and requested scopes. Execution API operations require their execution scope and the delegated session scope used by the stateless façade. VFS operations require workspace read, authorization check and operation-specific VFS/project permissions. Snapshot restore uses the dedicated vfs:snapshot:restore scope.
+
+The SDK validates HTTPS origins (HTTP is allowed only for loopback development), tenant UUIDs, workspace-relative paths, execution argv bounds and ETags. Redirects are not followed, ambient cookies are cleared, and file bytes are checked against the advertised SHA-256 digest. Writes require If-Match or create-only If-None-Match; deletes require an expected version. Mutations are never retried automatically.
+
+## Example
+
+```python
+from gvpr_sdk import GvprClient, TenantScope
+
+def token_provider(audience: str, scopes: tuple[str, ...]) -> str:
+    return auth_provider.get_delegated_access_token(audience, scopes)
+
+scope = TenantScope(
+    organization_id="00000000-0000-4000-8000-000000000001",
+    project_id="00000000-0000-4000-8000-000000000002",
+    workspace_id="00000000-0000-4000-8000-000000000003",
+)
+
+with GvprClient(
+    execution_api_url="https://execution-api.example.com",
+    virtual_filesystem_url="https://virtual-filesystem.example.com",
+    token_provider=token_provider,
+) as client:
+    files = client.list_files(scope, prefix="src/", limit=200)
+    current = client.read_file(scope, "src/main.py")
+    client.write_file(scope, "src/main.py", b"print('GVPR')\n", expected_version=current.version)
+    snapshot = client.create_snapshot(scope)
+    client.restore_snapshot(scope, snapshot.id)
+```
+
+## API coverage
+
+- Execution create, get, attach and cancel through Execution API.
+- VFS list/read/write/delete with strong ETag compare-and-swap.
+- Snapshot create/list/get/restore.
+- Tenant and workspace scoping is mandatory for every operation.
+
+HTTP failures raise GvprApiError with service, status, code and retryability metadata. Transport failures become retryable 503 errors. The SDK uses HTTPX timeouts; applications needing cancellation should bound the calling task or run the synchronous client in a worker thread.
+
+The SDK does not claim that target services are deployed or configured. Applications must configure Authentication Service token exchange, allowed audiences/scopes and production HTTPS service origins.
