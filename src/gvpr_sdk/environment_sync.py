@@ -53,7 +53,7 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
     policy = request["policy"]
     if not isinstance(policy, Mapping) or set(policy) - {"image", "image_digest", "network", "resources", "secret_refs", "executables"}:
         raise TypeError("Environment Sync policy is invalid.")
-    if not isinstance(policy.get("image"), str) or not policy["image"].strip() or len(policy["image"]) > 512:
+    if not isinstance(policy.get("image"), str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,511}", policy["image"]):
         raise TypeError("An OCI image reference is required.")
     if not isinstance(policy.get("image_digest"), str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", policy["image_digest"]):
         raise TypeError("An immutable SHA-256 OCI image digest is required.")
