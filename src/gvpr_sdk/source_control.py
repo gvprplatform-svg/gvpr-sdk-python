@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal, TypeAlias
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 import httpx
 
@@ -53,7 +53,7 @@ def _file_path(value: str) -> str:
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
             or any(part in {"", ".", ".."} for part in value.split("/"))):
         raise TypeError("Source Control repository path is invalid.")
-    return "/".join(quote(part, safe="-_.~") for part in value.split("/"))
+    return value
 
 
 class SourceControlClient:
