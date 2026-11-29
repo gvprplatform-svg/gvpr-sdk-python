@@ -133,3 +133,46 @@ class BuildClient:
         if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified_and_materialized" or result.get("registry_verified") is not True or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or any(result.get(key) != body[key] for key in ("organization_id", "project_id", "workspace_id")) or not isinstance(result.get("materializations"), list) or len(result["materializations"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete materialization result.")
         return result
+
+    def execute(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        body = _validate(request)
+        for key in ("organization_id", "project_id", "workspace_id"):
+            try:
+                if str(uuid.UUID(body.get(key, ""))) != body.get(key, "").lower():
+                    raise ValueError
+            except (ValueError, AttributeError, TypeError) as exc:
+                raise TypeError("Organization, project and workspace UUIDs are required.") from exc
+        target = body["target"]
+        if target.get("operating_system") != "linux" or target.get("architecture") != "amd64" or target.get("execution_mode") != "cloud-container":
+            raise TypeError("Build execution currently supports only linux/amd64 cloud-container targets.")
+        argv = body.get("argv")
+        if (not isinstance(body.get("environment_name"), str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", body["environment_name"]) or
+            not isinstance(body.get("environment_version"), str) or not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", body["environment_version"]) or
+            not isinstance(body.get("idempotency_key"), str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", body["idempotency_key"]) or
+            not isinstance(argv, list) or not 1 <= len(argv) <= 128 or any(not isinstance(arg, str) or not arg or len(arg) > 4096 or "\\x00" in arg for arg in argv) or sum(map(len, argv)) > 65536):
+            raise TypeError("Build execution command or environment metadata is invalid.")
+        token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create"))
+        if not isinstance(token, str) or not token or token.strip() != token:
+            raise TypeError("Token provider returned an invalid Build Service token.")
+        try:
+            response = self._client.post(self._origin + "/v1/builds/execute", json=body,
+                                         headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
+                                                  "Cache-Control": "no-store"}, timeout=httpx.Timeout(900.0), follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise GvprApiError("build", 503, "transport_unavailable", str(exc)) from exc
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed JSON.") from exc
+        if response.status_code < 200 or response.status_code >= 300:
+            record = result.get("error", {}) if isinstance(result, dict) else {}
+            raise GvprApiError("build", response.status_code, record.get("code", "request_failed") if isinstance(record, dict) else "request_failed",
+                               record.get("message", "Build Service request failed.") if isinstance(record, dict) else "Build Service request failed.")
+        execution = result.get("execution") if isinstance(result, dict) else None
+        try:
+            uuid.UUID(execution.get("id", ""))
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid execution identity.") from exc
+        if result.get("status") != "build_execution_queued" or result.get("registry_verified") is not True or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str):
+            raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete execution result.")
+        return result
