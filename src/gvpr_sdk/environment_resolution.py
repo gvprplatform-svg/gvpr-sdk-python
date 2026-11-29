@@ -14,9 +14,10 @@ _AUDIENCE = "gavlix-environment-resolution-service"
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _RANGE = re.compile(r"^[0-9A-Za-z.*+<>=~^|,\s-]{1,128}$")
+_PEP440_RANGE = re.compile(r"^(?:\*|(?:===|~=|==|!=|>=|<=|>|<)\s*[v0-9][A-Za-z0-9.!+_-]*(?:\s*,\s*(?:===|~=|==|!=|>=|<=|>|<)\s*[v0-9][A-Za-z0-9.!+_-]*)*)$")
 _RUNTIMES = {"python", "node", "go", "rust", "java", "ruby", "php", "dotnet", "deno", "bun"}
 _MODES = {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}
-_SCOPES = {"runtime", "development", "optional", "peer"}
+_SCOPES = {"runtime", "build", "development", "optional", "peer"}
 
 
 def _origin(value: str) -> str:
@@ -45,6 +46,10 @@ def _valid_package(ecosystem: str, name: str) -> bool:
         return bool(re.fullmatch(r"(?!npm(?:-|/))[a-z0-9][a-z0-9._-]{0,127}/[a-z0-9][a-z0-9._-]{0,127}", name))
     if ecosystem == "npm":
         return bool(re.fullmatch(r"(?:@[a-z0-9][a-z0-9._-]{0,127}/)?[a-z0-9][a-z0-9._-]{0,127}", name))
+    if ecosystem == "pypi" or ecosystem in {"cargo", "pub", "swift"}:
+        return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name))
+    if ecosystem == "composer":
+        return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name))
     return False
 
 
@@ -73,8 +78,11 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(item, Mapping) or item.get("name") not in _RUNTIMES or not isinstance(item.get("constraint"), str) or not _RANGE.fullmatch(item["constraint"]):
             raise TypeError("Runtime override must use a supported runtime and SemVer constraint.")
     for item in packages:
-        if not isinstance(item, Mapping) or item.get("ecosystem") not in {"gvpr", "npm"} or not isinstance(item.get("name"), str) or not _valid_package(item["ecosystem"], item["name"]) or not isinstance(item.get("constraint"), str) or not _RANGE.fullmatch(item["constraint"]) or (item.get("scope") is not None and item["scope"] not in _SCOPES):
-            raise TypeError("Package override must use a supported npm or GVPR coordinate and SemVer constraint.")
+        ecosystem = item.get("ecosystem") if isinstance(item, Mapping) else None
+        constraint = item.get("constraint") if isinstance(item, Mapping) else None
+        valid_constraint = isinstance(constraint, str) and (_PEP440_RANGE.fullmatch(constraint) if ecosystem == "pypi" else _RANGE.fullmatch(constraint))
+        if not isinstance(item, Mapping) or ecosystem not in {"gvpr", "npm", "pypi", "cargo", "pub", "swift", "composer"} or not isinstance(item.get("name"), str) or not _valid_package(ecosystem, item["name"]) or not valid_constraint or (item.get("scope") is not None and item["scope"] not in _SCOPES):
+            raise TypeError("Package override must use a supported ecosystem coordinate and native version constraint syntax.")
     return request
 
 
