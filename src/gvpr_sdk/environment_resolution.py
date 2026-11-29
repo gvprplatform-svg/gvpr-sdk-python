@@ -43,11 +43,27 @@ class GoResolutionMetadata(TypedDict):
     exclusions: list[GoExclusionDecision]
 
 
+class PackageSelection(TypedDict, total=False):
+    ecosystem: str
+    name: str
+    source_name: str
+    version: str
+    source_version: str
+    version_scheme: str
+    artifact_ref: str
+    scope: str
+    integrity: str
+    source_integrity: str
+    source_go_mod_integrity: str
+    size_bytes: int
+    dependencies: list[str]
+
+
 class EnvironmentResolutionResult(TypedDict, total=False):
     schema_version: str
     id: str
     status: str
-    packages: list[dict[str, Any]]
+    packages: list[PackageSelection]
     go_resolution: GoResolutionMetadata
 
 
