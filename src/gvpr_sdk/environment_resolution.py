@@ -145,7 +145,7 @@ class EnvironmentResolutionClient:
     """Tenant-scoped immutable environment solver client; never publishes or approves environments."""
 
     def __init__(self, *, resolution_url: str, token_provider: EnvironmentResolutionTokenProvider,
-                 timeout: float = 30.0, transport: httpx.BaseTransport | None = None,
+                 timeout: float = 300.0, transport: httpx.BaseTransport | None = None,
                  client: httpx.Client | None = None) -> None:
         if timeout <= 0:
             raise ValueError("timeout must be positive.")
