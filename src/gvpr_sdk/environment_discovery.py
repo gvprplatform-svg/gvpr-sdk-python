@@ -32,6 +32,18 @@ class GoModuleExclusion(TypedDict):
     source_file: str
 
 
+class GoWorkspaceUse(TypedDict, total=False):
+    path: str
+    module_path: str
+
+
+class GoWorkspace(TypedDict, total=False):
+    go_version: str
+    toolchain: str
+    uses: list[GoWorkspaceUse]
+    replacements: list[GoModuleReplacement]
+
+
 class EnvironmentDiscoveryResult(TypedDict, total=False):
     workspace_snapshot_id: str
     go_module_root: str
@@ -41,6 +53,8 @@ class EnvironmentDiscoveryResult(TypedDict, total=False):
     runtime_constraints: list[dict[str, Any]]
     go_module_replacements: list[GoModuleReplacement]
     go_module_exclusions: list[GoModuleExclusion]
+    go_module_versions: dict[str, str]
+    go_workspace: GoWorkspace
     runtime_observations: list[dict[str, Any]]
     diagnostics: list[dict[str, Any]]
 
