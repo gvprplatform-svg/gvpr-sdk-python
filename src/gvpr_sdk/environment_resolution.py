@@ -95,6 +95,7 @@ class PackageSelection(TypedDict, total=False):
     source_go_mod_integrity: str
     size_bytes: int
     dependencies: list[str]
+    build_dependencies: list[str]
     local_source: LocalSourceProvenance
 
 
