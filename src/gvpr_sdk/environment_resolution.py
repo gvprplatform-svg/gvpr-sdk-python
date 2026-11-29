@@ -43,6 +43,14 @@ class GoResolutionMetadata(TypedDict):
     exclusions: list[GoExclusionDecision]
 
 
+class EnvironmentResolutionResult(TypedDict, total=False):
+    schema_version: str
+    id: str
+    status: str
+    packages: list[dict[str, Any]]
+    go_resolution: GoResolutionMetadata
+
+
 
 def _origin(value: str) -> str:
     try:
@@ -180,11 +188,11 @@ class EnvironmentResolutionClient:
         return value
 
     def create(self, organization_id: str, project_id: str, workspace_id: str,
-               request: Mapping[str, Any]) -> dict[str, Any]:
+               request: Mapping[str, Any]) -> EnvironmentResolutionResult:
         body = _validate_request(request)
         return self._request("POST", _scope_path(organization_id, project_id, workspace_id), body)
 
-    def get(self, organization_id: str, project_id: str, workspace_id: str, resolution_id: str) -> dict[str, Any]:
+    def get(self, organization_id: str, project_id: str, workspace_id: str, resolution_id: str) -> EnvironmentResolutionResult:
         if not isinstance(resolution_id, str) or not _UUID.fullmatch(resolution_id):
             raise TypeError("Resolution ID must be a UUID.")
         return self._request("GET", _scope_path(organization_id, project_id, workspace_id) + "/" + quote(resolution_id, safe=""))
