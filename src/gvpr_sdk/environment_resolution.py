@@ -162,6 +162,21 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Resolution target C runtime is invalid.")
     if target.get("abi") is not None and (not isinstance(target["abi"], str) or len(target["abi"]) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in target["abi"])):
         raise TypeError("Resolution target ABI is invalid.")
+    for field, limit in (("rust_target", 128),):
+        item = target.get(field)
+        if item is not None and (not isinstance(item, str) or len(item) > limit or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)):
+            raise TypeError("Resolution target metadata is invalid.")
+    for field, limit in (("rust_features", 300), ("rust_target_features", 128), ("python_extras", 128)):
+        items = target.get(field, [])
+        if not isinstance(items, list) or len(items) > limit or len(items) != len(set(items)) or any(not isinstance(item, str) or not item or len(item) > 128 for item in items):
+            raise TypeError("Resolution target feature or extra list is invalid.")
+    for field, limit in (("runtimes", 16), ("runtime_abis", 16), ("pep508_environment", 32)):
+        values = target.get(field, {})
+        if not isinstance(values, Mapping) or len(values) > limit or any(not isinstance(key, str) or not key or len(key) > 32 or not isinstance(value, str) or len(value) > 256 for key, value in values.items()):
+            raise TypeError("Resolution target environment map is invalid.")
+    tags = target.get("python_supported_tags", [])
+    if not isinstance(tags, list) or len(tags) > 4096 or len(tags) != len(set(tags)) or any(not isinstance(tag, str) or len(tag) > 128 or not re.fullmatch(r"[A-Za-z0-9._]+-[A-Za-z0-9._]+-[A-Za-z0-9._]+", tag) for tag in tags):
+        raise TypeError("Resolution Python wheel tag order is invalid.")
     runtimes = request.get("runtime_overrides", [])
     packages = request.get("package_overrides", [])
     if not isinstance(runtimes, list) or len(runtimes) > 16:
