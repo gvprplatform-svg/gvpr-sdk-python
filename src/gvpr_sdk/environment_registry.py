@@ -37,12 +37,14 @@ def _validate_policy(value: Any) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise TypeError("Publication policy must be an object.")
     policy = dict(value)
-    if set(policy) - {"image", "image_digest", "network", "resources", "secret_refs", "executables"}:
+    if set(policy) - {"image", "image_digest", "rootfs_manifest_sha256", "network", "resources", "secret_refs", "executables"}:
         raise TypeError("Publication policy contains unsupported fields.")
     if not isinstance(policy.get("image"), str) or not policy["image"].strip() or len(policy["image"]) > 512:
         raise TypeError("An OCI image reference is required.")
     if not isinstance(policy.get("image_digest"), str) or not _IMAGE_DIGEST.fullmatch(policy["image_digest"]):
         raise TypeError("An immutable sha256 image digest is required.")
+    if not isinstance(policy.get("rootfs_manifest_sha256"), str) or not _DIGEST.fullmatch(policy["rootfs_manifest_sha256"]):
+        raise TypeError("An immutable rootfs integrity manifest digest is required.")
     network = policy.get("network")
     if not isinstance(network, Mapping) or dict(network) != {"mode": "disabled"}:
         raise TypeError("Network access must be disabled by default.")
