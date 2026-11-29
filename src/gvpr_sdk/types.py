@@ -111,6 +111,7 @@ class BuildLockPackage:
     sha256: str
     size_bytes: int
     dependencies: tuple[BuildLockDependency, ...] = ()
+    build_dependencies: tuple[BuildLockDependency, ...] = ()
     source_coordinate: str | None = None
     source_version: str | None = None
     package_id: str | None = None
