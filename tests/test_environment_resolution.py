@@ -97,7 +97,7 @@ def test_resolution_preserves_go_replacement_identity_and_exclusion_metadata():
         }],
         "go_resolution":{
             "replacements":[{"old_path":"example.com/original","new_path":"example.com/fork","new_version":"v2.4.0","source_file":"go.mod","applied":True,"selected_version":"v1.2.0","resolved_coordinate":"gomod/x","resolved_version":"v2.4.0"}],
-            "exclusions":[{"path":"example.com/original","version":"v1.1.0","source_file":"go.mod","applied":True}],
+            "exclusions":[{"path":"example.com/original","version":"v1.1.0","source_file":"go.mod","applied":True,"selected_version":"v1.2.0"}],
         },
     }
     with EnvironmentResolutionClient(
