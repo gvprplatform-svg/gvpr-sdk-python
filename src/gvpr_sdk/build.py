@@ -117,7 +117,7 @@ class BuildClient:
         except ValueError as exc:
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed JSON.") from exc
         expected_registry, _ = _expected_registry_verification(body["lockfile"])
-        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("verified_artifacts"), list) or len(result["verified_artifacts"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []):
+        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("verified_artifacts"), list) or len(result["verified_artifacts"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("install_order"), list) or result["install_order"] != body["lockfile"].get("install_order", []) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid validation result.")
         return result
 
