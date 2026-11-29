@@ -100,6 +100,6 @@ class BuildClient:
             result = response.json()
         except ValueError as exc:
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed JSON.") from exc
-        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"]:
+        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("verified_artifacts"), list) or len(result["verified_artifacts"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid validation result.")
         return result
