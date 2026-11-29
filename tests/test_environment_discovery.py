@@ -55,3 +55,17 @@ def test_discovery_maps_tenant_conflict_without_retrying_mutation():
     assert raised.value.service=="environment-discovery"
     assert raised.value.status==409
     assert raised.value.code=="idempotency_conflict"
+
+def test_discovery_binds_pinned_vfs_snapshot_and_go_module_root():
+    seen={}
+    def handler(request):
+        seen["body"]=json.loads(request.content)
+        return httpx.Response(201,json={"id":DISCOVERY,"request_id":"scan-go","result":{"workspace_snapshot_id":"123e4567-e89b-12d3-a456-426614174004","go_module_root":"services/app"}})
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+        result=client.create(ORG,PROJECT,WORKSPACE,request_id="scan-go",files=[{"path":"services/app/go.mod","content":b"module example.com/app\\n"}],workspace_snapshot_id="123e4567-e89b-12d3-a456-426614174004",go_module_root="services/app")
+    assert seen["body"]["workspace_snapshot_id"]=="123e4567-e89b-12d3-a456-426614174004"
+    assert seen["body"]["go_module_root"]=="services/app"
+    assert result["id"]==DISCOVERY
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TypeError):
+            client.create(ORG,PROJECT,WORKSPACE,request_id="scan-bad",files=[{"path":"go.mod","content":b"module example.com/app\\n"}],go_module_root="../escape")
