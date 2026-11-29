@@ -74,7 +74,7 @@ class BuildClient:
 
     def validate_lock(self, request: Mapping[str, Any]) -> dict[str, Any]:
         body = _validate(request)
-        token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect"))
+        token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect", "packages:read"))
         if not isinstance(token, str) or not token or token.strip() != token:
             raise TypeError("Token provider returned an invalid Build Service token.")
         try:
