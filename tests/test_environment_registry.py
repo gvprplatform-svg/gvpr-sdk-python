@@ -11,7 +11,7 @@ WORKSPACE="123e4567-e89b-12d3-a456-426614174002"
 RESOLUTION="123e4567-e89b-12d3-a456-426614174003"
 ENVIRONMENT="123e4567-e89b-12d3-a456-426614174004"
 VERSION={"id":ENVIRONMENT,"organization_id":ORG,"project_id":PROJECT,"name":"development","version":"1.0.0","digest":"a"*64,"policy_revision":"policy-v1","status":"ACTIVE","created_by":"123e4567-e89b-12d3-a456-426614174005","created_at":"2026-11-28T12:00:00Z","manifest":{}}
-POLICY={"image":"ghcr.io/gvprplatform-svg/python-runtime","image_digest":"sha256:"+"b"*64,"network":{"mode":"disabled"},"resources":{"cpu_millis":1000,"memory_mib":512,"pids_limit":128,"timeout_seconds":300},"secret_refs":{}}
+POLICY={"image":"ghcr.io/gvprplatform-svg/python-runtime","image_digest":"sha256:"+"b"*64,"rootfs_manifest_sha256":"c"*64,"network":{"mode":"disabled"},"resources":{"cpu_millis":1000,"memory_mib":512,"pids_limit":128,"timeout_seconds":300},"secret_refs":{}}
 
 
 def test_publish_from_resolution_uses_both_scopes_and_immutable_resolution_reference():
@@ -64,3 +64,17 @@ def test_registry_rejects_cross_project_response_substitution():
     with EnvironmentRegistryClient(registry_url="https://registry.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(lambda _:httpx.Response(201,json=response))) as client:
         with pytest.raises(GvprApiError):
             client.publish_from_resolution(ORG,PROJECT,{"name":"development","version":"1.0.0","workspace_id":WORKSPACE,"resolution_id":RESOLUTION,"policy":POLICY})
+
+
+def test_publish_policy_requires_rootfs_integrity_manifest_digest():
+    with EnvironmentRegistryClient(registry_url="https://registry.example.test", token_provider=lambda *_: "token",
+                                   transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
+        with pytest.raises(TypeError):
+            client.publish_from_resolution(ORG, PROJECT, {"name": "development", "version": "1.0.0",
+                "workspace_id": WORKSPACE, "resolution_id": RESOLUTION,
+                "policy": {**POLICY, "rootfs_manifest_sha256": "bad"}})
+        policy = dict(POLICY)
+        policy.pop("rootfs_manifest_sha256")
+        with pytest.raises(TypeError):
+            client.publish_from_resolution(ORG, PROJECT, {"name": "development", "version": "1.0.0",
+                "workspace_id": WORKSPACE, "resolution_id": RESOLUTION, "policy": policy})
