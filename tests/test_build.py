@@ -121,7 +121,7 @@ def test_build_client_executes_materialized_lock_through_execution_api():
         "workspace_id": "33333333-3333-4333-8333-333333333333",
     }
     execution = {"environment_name": "node-build", "environment_version": "1.0.0",
-                 "argv": ["npm", "run", "build"], "idempotency_key": "build-01"}
+                 "argv": ["npm", "run", "build"], "idempotency_key": "build-0000000001"}
     seen = {}
     def token_provider(audience, scopes):
         seen["audience"] = audience
@@ -155,7 +155,7 @@ def test_build_client_rejects_non_linux_execution_target():
              "project_id": "22222222-2222-4222-8222-222222222222",
              "workspace_id": "33333333-3333-4333-8333-333333333333"}
     execution = {"environment_name": "node-build", "environment_version": "1.0.0",
-                 "argv": ["npm", "run", "build"], "idempotency_key": "build-01"}
+                 "argv": ["npm", "run", "build"], "idempotency_key": "build-0000000001"}
     calls = []
     with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
                      transport=httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(500))) as client:
