@@ -81,6 +81,27 @@ class LocalSourceProvenance(TypedDict):
     archive_sha256: str
 
 
+class NativeBinarySelection(TypedDict, total=False):
+    path: str
+    sha256: str
+    artifact_sha256: str
+    registration: str
+    node_abi: str
+    node_api: str
+    os: str
+    architecture: str
+    libc: str
+
+
+class PackageTargetDecision(TypedDict, total=False):
+    coordinate: str
+    compatible: bool
+    checks: list[str]
+    reasons: list[str]
+    selected_native_files: list[str]
+    selected_native_binaries: list[NativeBinarySelection]
+
+
 class PackageSelection(TypedDict, total=False):
     ecosystem: str
     name: str
@@ -112,7 +133,7 @@ class EnvironmentResolutionResult(TypedDict, total=False):
     go_resolution: GoResolutionMetadata
     package_lock: dict[str, Any]
     build_install_order: list[str]
-    target_decisions: list[dict[str, Any]]
+    target_decisions: list[PackageTargetDecision]
 
 
 
