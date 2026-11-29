@@ -126,11 +126,29 @@ class PackageSelection(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class PackageLockPackage(TypedDict, total=False):
+    coordinate: str
+    source_coordinate: str
+    source_version: str
+    package_id: str
+    version_id: str
+    version: str
+    version_scheme: str
+    gradle_variant: str
+    artifact_id: str
+    sha256: str
+    source_integrity: str
+    source_go_mod_integrity: str
+    size_bytes: int
+    dependencies: list[dict[str, Any]]
+    local_source: LocalSourceProvenance
+
+
 class PackageLockfile(TypedDict, total=False):
     schema_version: str
     lockfile_sha256: str
     roots: list[dict[str, Any]]
-    packages: list[dict[str, Any]]
+    packages: list[PackageLockPackage]
     install_order: list[str]
     build_install_order: list[str]
     go_resolution: GoResolutionMetadata
