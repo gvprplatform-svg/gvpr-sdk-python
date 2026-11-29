@@ -69,6 +69,8 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
     )):
         raise TypeError("Gradle target attributes are invalid.")
     capabilities = target.get("gradle_capabilities", [])
+    if capabilities is None:
+        capabilities = []
     if not isinstance(capabilities, (list, tuple)) or len(capabilities)>128 or any(
         not isinstance(v,str) or not v or len(v)>512
         or any(ord(ch)<32 or ord(ch)==127 for ch in v)
@@ -77,12 +79,16 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Gradle target capabilities are invalid.")
     for field,limit,label in (("rust_features",300,"Cargo target feature"),("python_extras",128,"Python extra")):
         values=target.get(field, [])
+        if values is None:
+            values = []
         if not isinstance(values,(list,tuple)) or len(values)>limit or any(
             not isinstance(v,str) or not v or len(v)>128 or any(ord(ch)<32 or ord(ch)==127 for ch in v)
             for v in values
         ) or len(set(values))!=len(values):
             raise TypeError(f"{label} list is invalid.")
     pep_environment=target.get("pep508_environment", {})
+    if pep_environment is None:
+        pep_environment = {}
     if not isinstance(pep_environment, Mapping) or len(pep_environment)>32 or any(
         not isinstance(k,str) or not re.fullmatch(r"[a-z_][a-z0-9_]*",k)
         or not isinstance(v,str) or len(v)>256 or any(ord(ch)<32 or ord(ch)==127 for ch in v)
