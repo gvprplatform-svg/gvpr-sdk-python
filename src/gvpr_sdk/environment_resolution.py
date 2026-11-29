@@ -54,6 +54,7 @@ class LocalSourceProvenance(TypedDict):
     module_root: str
     source_file: str
     source_sha256: str
+    go_mod_sha256: str
     tree_sha256: str
     archive_sha256: str
 
