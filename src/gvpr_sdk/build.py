@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+
+from .errors import GvprApiError
+
+BuildTokenProvider = Callable[[str, tuple[str, ...]], str]
+_AUDIENCE = "gavlix-build-service"
+_DIGEST = re.compile(r"^[a-f0-9]{64}$")
+
+
+def _origin(value: str) -> str:
+    parsed = urlsplit(value)
+    loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
+        raise ValueError("Build Service URL must use HTTPS outside loopback development.")
+    if not parsed.hostname or parsed.username or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment:
+        raise ValueError("Build Service URL must be a configured origin.")
+    if parsed.hostname.endswith(".example.invalid") or parsed.hostname == "example.invalid":
+        raise ValueError("Build Service URL still points to a placeholder host.")
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
+    request = dict(value)
+    lock = request.get("lockfile")
+    target = request.get("target")
+    if not isinstance(lock, Mapping) or lock.get("schema_version") != "gvpr.lock/v1" or not isinstance(lock.get("lockfile_sha256"), str) or not _DIGEST.fullmatch(lock["lockfile_sha256"]):
+        raise TypeError("A complete gvpr.lock/v1 lockfile is required.")
+    if not isinstance(lock.get("roots"), list) or not isinstance(lock.get("packages"), list) or not isinstance(lock.get("install_order"), list):
+        raise TypeError("Lockfile roots, packages and install_order must be arrays.")
+    if not isinstance(target, Mapping) or target.get("operating_system") not in {"linux", "windows", "darwin"} or target.get("architecture") not in {"amd64", "arm64", "arm", "386"}:
+        raise TypeError("Build target OS and architecture are invalid.")
+    for key in ("libc", "abi", "runtime", "runtime_version"):
+        item = target.get(key)
+        if item is not None and (not isinstance(item, str) or len(item) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)):
+            raise TypeError("Build target metadata is invalid.")
+    return request
+
+
+class BuildClient:
+    """Validates a resolved lock against tenant-scoped immutable artifact metadata."""
+
+    def __init__(self, *, build_url: str, token_provider: BuildTokenProvider,
+                 timeout: float = 45.0, transport: httpx.BaseTransport | None = None,
+                 client: httpx.Client | None = None) -> None:
+        if timeout <= 0:
+            raise ValueError("timeout must be positive.")
+        self._origin = _origin(build_url)
+        self._token_provider = token_provider
+        self._owns_client = client is None
+        self._client = client or httpx.Client(timeout=httpx.Timeout(timeout), follow_redirects=False,
+                                              trust_env=False, transport=transport)
+        self._client.cookies.clear()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def __enter__(self) -> BuildClient:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def validate_lock(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        body = _validate(request)
+        token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect"))
+        if not isinstance(token, str) or not token or token.strip() != token:
+            raise TypeError("Token provider returned an invalid Build Service token.")
+        try:
+            response = self._client.post(self._origin + "/v1/builds/validate-lock", json=body,
+                                         headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
+                                                  "Cache-Control": "no-store"}, follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise GvprApiError("build", 503, "transport_unavailable", str(exc)) from exc
+        self._client.cookies.clear()
+        if len(response.content) > 2 * 1024 * 1024:
+            raise GvprApiError("build", 502, "response_too_large", "Build Service response exceeded 2 MiB.")
+        if response.status_code < 200 or response.status_code >= 300:
+            code, message = "request_failed", response.text[:2048] or "Build Service request failed."
+            try:
+                payload = response.json()
+                if isinstance(payload, dict):
+                    code = payload.get("error", code) if isinstance(payload.get("error"), str) else code
+                    message = payload.get("message", message) if isinstance(payload.get("message"), str) else message
+            except ValueError:
+                pass
+            raise GvprApiError("build", response.status_code, code, message)
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed JSON.") from exc
+        if not isinstance(result, dict) or result.get("status") != "validated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"]:
+            raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid validation result.")
+        return result
