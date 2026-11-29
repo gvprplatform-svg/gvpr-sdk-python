@@ -60,11 +60,35 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
     if target.get("execution_mode") is not None and target["execution_mode"] not in {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}:
         raise TypeError("Build target execution mode is invalid.")
     attributes = target.get("gradle_attributes")
-    if attributes is not None and (not isinstance(attributes, Mapping) or len(attributes)>64 or any(not isinstance(k,str) or not k or len(k)>256 or not isinstance(v,str) or not v or len(v)>256 for k,v in attributes.items())):
+    if attributes is not None and (not isinstance(attributes, Mapping) or len(attributes)>64 or any(
+        not isinstance(k,str) or not k or len(k)>256
+        or any(ord(ch)<32 or ord(ch)==127 for ch in k)
+        or not isinstance(v,str) or not v or len(v)>256
+        or any(ord(ch)<32 or ord(ch)==127 for ch in v)
+        for k,v in attributes.items()
+    )):
         raise TypeError("Gradle target attributes are invalid.")
     capabilities = target.get("gradle_capabilities", [])
-    if not isinstance(capabilities, (list, tuple)) or len(capabilities)>128 or any(not isinstance(v,str) or not v or len(v)>512 for v in capabilities) or len(set(capabilities))!=len(capabilities):
+    if not isinstance(capabilities, (list, tuple)) or len(capabilities)>128 or any(
+        not isinstance(v,str) or not v or len(v)>512
+        or any(ord(ch)<32 or ord(ch)==127 for ch in v)
+        for v in capabilities
+    ) or len(set(capabilities))!=len(capabilities):
         raise TypeError("Gradle target capabilities are invalid.")
+    for field,limit,label in (("rust_features",300,"Cargo target feature"),("python_extras",128,"Python extra")):
+        values=target.get(field, [])
+        if not isinstance(values,(list,tuple)) or len(values)>limit or any(
+            not isinstance(v,str) or not v or len(v)>128 or any(ord(ch)<32 or ord(ch)==127 for ch in v)
+            for v in values
+        ) or len(set(values))!=len(values):
+            raise TypeError(f"{label} list is invalid.")
+    pep_environment=target.get("pep508_environment", {})
+    if not isinstance(pep_environment, Mapping) or len(pep_environment)>32 or any(
+        not isinstance(k,str) or not re.fullmatch(r"[a-z_][a-z0-9_]*",k)
+        or not isinstance(v,str) or len(v)>256 or any(ord(ch)<32 or ord(ch)==127 for ch in v)
+        for k,v in pep_environment.items()
+    ):
+        raise TypeError("PEP 508 target environment is invalid.")
     for key in ("abi", "runtime", "runtime_version"):
         item = target.get(key)
         if item is not None and (not isinstance(item, str) or len(item) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)):
