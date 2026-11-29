@@ -39,6 +39,9 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
     request = dict(value)
     lock = request.get("lockfile")
     target = request.get("target")
+    if hasattr(target, "to_payload"):
+        target = target.to_payload()
+        request["target"] = target
     if not isinstance(lock, Mapping) or lock.get("schema_version") != "gvpr.lock/v1" or not isinstance(lock.get("lockfile_sha256"), str) or not _DIGEST.fullmatch(lock["lockfile_sha256"]):
         raise TypeError("A complete gvpr.lock/v1 lockfile is required.")
     if not isinstance(lock.get("roots"), list) or not isinstance(lock.get("packages"), list) or not isinstance(lock.get("install_order"), list):
@@ -56,6 +59,12 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Build target libc is invalid.")
     if target.get("execution_mode") is not None and target["execution_mode"] not in {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}:
         raise TypeError("Build target execution mode is invalid.")
+    attributes = target.get("gradle_attributes")
+    if attributes is not None and (not isinstance(attributes, Mapping) or len(attributes)>64 or any(not isinstance(k,str) or not k or len(k)>256 or not isinstance(v,str) or not v or len(v)>256 for k,v in attributes.items())):
+        raise TypeError("Gradle target attributes are invalid.")
+    capabilities = target.get("gradle_capabilities", [])
+    if not isinstance(capabilities, (list, tuple)) or len(capabilities)>128 or any(not isinstance(v,str) or not v or len(v)>512 for v in capabilities) or len(set(capabilities))!=len(capabilities):
+        raise TypeError("Gradle target capabilities are invalid.")
     for key in ("abi", "runtime", "runtime_version"):
         item = target.get(key)
         if item is not None and (not isinstance(item, str) or len(item) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)):
