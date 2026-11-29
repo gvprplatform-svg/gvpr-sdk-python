@@ -28,7 +28,7 @@ def test_build_client_uses_required_scopes_and_preserves_compatibility_boundary(
         return httpx.Response(200, json={
             "status": "lock_and_artifacts_verified",
             "registry_verified": True,
-            "target_compatibility": "not_evaluated",
+            "target_compatibility": "compatible",
             "lockfile_sha256": LOCK["lockfile_sha256"],
             "target": TARGET,
             "verified_artifacts": [{"coordinate": "npm/left-pad", "artifact_id": LOCK["packages"][0]["artifact_id"],
@@ -39,7 +39,7 @@ def test_build_client_uses_required_scopes_and_preserves_compatibility_boundary(
                      transport=httpx.MockTransport(handler)) as client:
         result = client.validate_lock({"lockfile": LOCK, "target": TARGET})
     assert result["status"] == "lock_and_artifacts_verified"
-    assert result["target_compatibility"] == "not_evaluated"
+    assert result["target_compatibility"] == "compatible"
     assert seen["audience"] == "gavlix-build-service"
     assert seen["scopes"] == ("build:execute", "artifact:inspect", "packages:read")
     assert seen["authorization"] == "Bearer delegated-token"
@@ -85,7 +85,7 @@ def test_build_client_materializes_lock_into_authorized_vfs_workspace():
         return httpx.Response(200, json={
             "status": "lock_and_artifacts_verified_and_materialized",
             "registry_verified": True,
-            "target_compatibility": "not_evaluated",
+            "target_compatibility": "compatible",
             "lockfile_sha256": LOCK["lockfile_sha256"],
             **scope,
             "materializations": [{"coordinate": "npm/left-pad", "files": 2, "bytes": 128,
@@ -133,7 +133,7 @@ def test_build_client_executes_materialized_lock_through_execution_api():
         return httpx.Response(202, json={
             "status": "build_execution_queued",
             "registry_verified": True,
-            "target_compatibility": "not_evaluated",
+            "target_compatibility": "compatible",
             "lockfile_sha256": LOCK["lockfile_sha256"],
             "lockfile_path": ".gvpr/locks/a.json",
             "manifest_path": ".gvpr/materializations/a.json",
@@ -192,7 +192,7 @@ def test_build_client_accepts_local_artifact_without_registry_verification():
         return httpx.Response(200, json={
             "status": "lock_and_artifacts_verified",
             "registry_verified": False,
-            "target_compatibility": "not_evaluated",
+            "target_compatibility": "compatible",
             "lockfile_sha256": lock["lockfile_sha256"],
             "target": TARGET,
             "verified_artifacts": [{"coordinate": lock["packages"][0]["coordinate"], "artifact_id": "66666666-6666-4666-8666-666666666666",
@@ -214,7 +214,7 @@ def test_build_client_requires_local_go_overlay_after_materialization():
         return httpx.Response(200, json={
             "status": "lock_and_artifacts_verified_and_materialized",
             "registry_verified": False,
-            "target_compatibility": "not_evaluated",
+            "target_compatibility": "compatible",
             "lockfile_sha256": lock["lockfile_sha256"],
             **scope,
             "materializations": [{"coordinate": lock["packages"][0]["coordinate"], "files": 2, "bytes": 128, "workspace_prefix": ".gvpr/packages/local/v1.2.3"}],
