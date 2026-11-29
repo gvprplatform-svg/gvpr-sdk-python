@@ -163,3 +163,68 @@ def test_build_client_rejects_non_linux_execution_target():
             client.execute({"lockfile": LOCK, "target": {**TARGET, "architecture": "arm64",
                                  "execution_mode": "cloud-container"}, **scope, **execution})
     assert calls == []
+
+def _local_lock():
+    import copy
+    lock = copy.deepcopy(LOCK)
+    lock["packages"][0]["coordinate"] = "gomod/abcdefghijklmnopqrstuvwxyz234567"
+    lock["packages"][0]["version"] = "v1.2.3"
+    lock["packages"][0]["version_scheme"] = "gomod"
+    lock["packages"][0]["local_source"] = {
+        "provenance_id": "44444444-4444-4444-8444-444444444444",
+        "organization_id": "11111111-1111-4111-8111-111111111111",
+        "project_id": "22222222-2222-4222-8222-222222222222",
+        "workspace_id": "33333333-3333-4333-8333-333333333333",
+        "snapshot_id": "55555555-5555-4555-8555-555555555555",
+        "module_path": "example.com/local",
+        "module_root": "modules/local",
+        "source_file": "app/go.mod",
+        "source_sha256": "c" * 64,
+        "tree_sha256": "d" * 64,
+        "archive_sha256": "b" * 64,
+    }
+    return lock
+
+
+def test_build_client_accepts_local_artifact_without_registry_verification():
+    lock = _local_lock()
+    def handler(_):
+        return httpx.Response(200, json={
+            "status": "lock_and_artifacts_verified",
+            "registry_verified": False,
+            "target_compatibility": "not_evaluated",
+            "lockfile_sha256": lock["lockfile_sha256"],
+            "target": TARGET,
+            "verified_artifacts": [{"coordinate": lock["packages"][0]["coordinate"], "artifact_id": "66666666-6666-4666-8666-666666666666",
+                                    "sha256": "b" * 64, "size_bytes": 32, "content_type": "application/zip"}],
+            "install_order": [lock["packages"][0]["coordinate"]],
+        })
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(handler)) as client:
+        result = client.validate_lock({"lockfile": lock, "target": TARGET})
+    assert result["registry_verified"] is False
+
+
+def test_build_client_requires_local_go_overlay_after_materialization():
+    lock = _local_lock()
+    scope = {"organization_id": "11111111-1111-4111-8111-111111111111",
+             "project_id": "22222222-2222-4222-8222-222222222222",
+             "workspace_id": "33333333-3333-4333-8333-333333333333"}
+    def handler(_):
+        return httpx.Response(200, json={
+            "status": "lock_and_artifacts_verified_and_materialized",
+            "registry_verified": False,
+            "target_compatibility": "not_evaluated",
+            "lockfile_sha256": lock["lockfile_sha256"],
+            **scope,
+            "materializations": [{"coordinate": lock["packages"][0]["coordinate"], "files": 2, "bytes": 128, "workspace_prefix": ".gvpr/packages/local/v1.2.3"}],
+            "lockfile_path": ".gvpr/locks/" + lock["lockfile_sha256"] + ".json",
+            "manifest_path": ".gvpr/materializations/" + lock["lockfile_sha256"] + ".json",
+            "install_order": [lock["packages"][0]["coordinate"]],
+            "go_mod_overlay_path": "app/.gvpr-" + lock["lockfile_sha256"] + "-none.mod",
+        })
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(handler)) as client:
+        result = client.materialize_lock({"lockfile": lock, "target": TARGET, **scope})
+    assert result["registry_verified"] is False
+    assert result["go_mod_overlay_path"].endswith(".mod")
