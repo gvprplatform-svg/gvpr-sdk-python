@@ -112,3 +112,54 @@ def test_build_client_rejects_invalid_workspace_scope_before_transport():
                                      "project_id": "22222222-2222-4222-8222-222222222222",
                                      "workspace_id": "33333333-3333-4333-8333-333333333333"})
     assert calls == []
+
+
+def test_build_client_executes_materialized_lock_through_execution_api():
+    scope = {
+        "organization_id": "11111111-1111-4111-8111-111111111111",
+        "project_id": "22222222-2222-4222-8222-222222222222",
+        "workspace_id": "33333333-3333-4333-8333-333333333333",
+    }
+    execution = {"environment_name": "node-build", "environment_version": "1.0.0",
+                 "argv": ["npm", "run", "build"], "idempotency_key": "build-01"}
+    seen = {}
+    def token_provider(audience, scopes):
+        seen["audience"] = audience
+        seen["scopes"] = tuple(scopes)
+        return "delegated-token"
+    def handler(request):
+        seen["path"] = request.url.path
+        seen["body"] = request.read()
+        return httpx.Response(202, json={
+            "status": "build_execution_queued",
+            "registry_verified": True,
+            "target_compatibility": "not_evaluated",
+            "lockfile_sha256": LOCK["lockfile_sha256"],
+            "lockfile_path": ".gvpr/locks/a.json",
+            "manifest_path": ".gvpr/materializations/a.json",
+            "execution": {"id": "44444444-4444-4444-8444-444444444444", "status": "QUEUED"},
+        })
+    target = {**TARGET, "execution_mode": "cloud-container"}
+    with BuildClient(build_url="https://build.example.test", token_provider=token_provider,
+                     transport=httpx.MockTransport(handler)) as client:
+        result = client.execute({"lockfile": LOCK, "target": target, **scope, **execution})
+    assert result["status"] == "build_execution_queued"
+    assert result["execution"]["id"] == "44444444-4444-4444-8444-444444444444"
+    assert seen["audience"] == "gavlix-build-service"
+    assert seen["scopes"] == ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create")
+    assert seen["path"] == "/v1/builds/execute"
+
+
+def test_build_client_rejects_non_linux_execution_target():
+    scope = {"organization_id": "11111111-1111-4111-8111-111111111111",
+             "project_id": "22222222-2222-4222-8222-222222222222",
+             "workspace_id": "33333333-3333-4333-8333-333333333333"}
+    execution = {"environment_name": "node-build", "environment_version": "1.0.0",
+                 "argv": ["npm", "run", "build"], "idempotency_key": "build-01"}
+    calls = []
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(500))) as client:
+        with pytest.raises(TypeError):
+            client.execute({"lockfile": LOCK, "target": {**TARGET, "architecture": "arm64",
+                                 "execution_mode": "cloud-container"}, **scope, **execution})
+    assert calls == []
