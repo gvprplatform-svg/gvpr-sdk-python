@@ -166,8 +166,11 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Resolution target OS or architecture is invalid.")
     if target.get("execution_mode") is not None and target["execution_mode"] not in _MODES:
         raise TypeError("Resolution execution mode is invalid.")
-    if target.get("libc") is not None and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
+    if "libc" in target and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
         raise TypeError("Resolution target C runtime is invalid.")
+    libc = target.get("libc")
+    if (libc in {"glibc", "musl"} and target["os"] != "linux") or (libc in {"msvc", "mingw"} and target["os"] != "windows") or (libc == "libSystem" and target["os"] != "darwin"):
+        raise TypeError("Resolution target C runtime does not match its operating system.")
     mode = target.get("execution_mode") or "local-process"
     if target.get("libc") == "none" and mode != "local-process":
         raise TypeError("A container target requires an explicit platform C runtime.")
