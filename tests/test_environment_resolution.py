@@ -110,3 +110,19 @@ def test_resolution_preserves_go_replacement_identity_and_exclusion_metadata():
     assert result["packages"][0]["source_version"]=="v2.4.0"
     assert result["go_resolution"]["replacements"][0]["resolved_version"]=="v2.4.0"
     assert result["go_resolution"]["exclusions"][0]["applied"] is True
+
+
+def test_gradle_target_attributes_and_capabilities_are_validated_and_preserved():
+    from gvpr_sdk.environment_resolution import _validate_request
+    target = {
+        "os": "linux",
+        "arch": "amd64",
+        "gradle_attributes": {"org.gradle.usage": "java-runtime", "org.gradle.category": "library"},
+        "gradle_capabilities": ["org.example:codec:1.2"],
+    }
+    request = {"request_id": "gradle-target", "discovery_id": DISCOVERY, "target": target}
+    assert _validate_request(request)["target"] == target
+    with pytest.raises(TypeError):
+        _validate_request({**request, "target": {**target, "gradle_capabilities": ["org.example:codec", "org.example:codec"]}})
+    with pytest.raises(TypeError):
+        _validate_request({**request, "target": {**target, "gradle_attributes": {"": "bad"}}})
