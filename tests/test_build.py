@@ -265,3 +265,20 @@ def test_build_client_preserves_and_validates_complete_ecosystem_target():
     assert seen["target"]["rust_features"] == selectors["rust_features"]
     assert seen["target"]["python_extras"] == selectors["python_extras"]
     assert seen["target"]["pep508_environment"] == selectors["pep508_environment"]
+
+
+def test_build_client_rejects_native_file_evidence_not_bound_to_package_artifact():
+    invalid = {**LOCK, "target_decisions": [{
+        "coordinate": "npm/left-pad", "compatible": True, "checks": ["platform"], "reasons": [],
+        "selected_native_files": ["prebuilds/linux.node"],
+        "selected_native_binaries": [{
+            "path": "prebuilds/linux.node", "sha256": "c" * 64, "artifact_sha256": "d" * 64,
+            "registration": "node-api",
+        }],
+    }]}
+    calls = []
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(500))) as client:
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": invalid, "target": TARGET})
+    assert calls == []
