@@ -228,3 +228,38 @@ def test_build_client_requires_local_go_overlay_after_materialization():
         result = client.materialize_lock({"lockfile": lock, "target": TARGET, **scope})
     assert result["registry_verified"] is False
     assert result["go_mod_overlay_path"].endswith(".mod")
+
+
+def test_build_client_preserves_and_validates_complete_ecosystem_target():
+    selectors = {
+        "gradle_attributes": {"org.gradle.usage": "java-runtime", "org.gradle.category": "library"},
+        "gradle_capabilities": ["org.example:codec:1.2"],
+        "rust_features": ["serde"],
+        "python_extras": ["security"],
+        "pep508_environment": {"python_version": "3.12", "sys_platform": "linux"},
+    }
+    seen = {}
+    def handler(request):
+        seen["target"] = __import__("json").loads(request.read())["target"]
+        return httpx.Response(200, json={
+            "status": "lock_and_artifacts_verified", "registry_verified": True,
+            "target_compatibility": "compatible", "lockfile_sha256": LOCK["lockfile_sha256"],
+            "target": {**TARGET, **selectors}, "verified_artifacts": [
+                {"coordinate": "npm/left-pad", "artifact_id": LOCK["packages"][0]["artifact_id"],
+                 "sha256": "b" * 64, "size_bytes": 32, "content_type": "application/octet-stream"}],
+            "install_order": ["npm/left-pad"],
+        })
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(handler)) as client:
+        client.validate_lock({"lockfile": LOCK, "target": {**TARGET, **selectors}})
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": LOCK, "target": {**TARGET, "gradle_attributes": {"": "bad"}}})
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": LOCK, "target": {**TARGET, "gradle_capabilities": ["x", "x"]}})
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": LOCK, "target": {**TARGET, "pep508_environment": {"Python-Version": "3.12"}}})
+    assert seen["target"]["gradle_attributes"] == selectors["gradle_attributes"]
+    assert seen["target"]["gradle_capabilities"] == selectors["gradle_capabilities"]
+    assert seen["target"]["rust_features"] == selectors["rust_features"]
+    assert seen["target"]["python_extras"] == selectors["python_extras"]
+    assert seen["target"]["pep508_environment"] == selectors["pep508_environment"]
