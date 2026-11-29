@@ -110,8 +110,8 @@ class BuildLockPackage:
     artifact_id: str
     sha256: str
     size_bytes: int
-    dependencies: tuple[dict[str, Any], ...] = ()
-    build_dependencies: tuple[dict[str, Any], ...] = ()
+    dependencies: tuple[BuildLockDependency, ...] = ()
+    source_coordinate: str | None = None\n    source_version: str | None = None\n    package_id: str | None = None\n    version_id: str | None = None\n    source_integrity: str | None = None\n    source_go_mod_integrity: str | None = None\n    local_source: BuildLockLocalSource | None = None
 
 @dataclass(frozen=True, slots=True)
 class BuildTargetDecision:
@@ -136,3 +136,34 @@ class BuildLock:
     def to_payload(self) -> dict[str, Any]:
         from dataclasses import asdict
         return asdict(self)
+
+@dataclass(frozen=True, slots=True)
+class BuildLockDependency:
+    coordinate: str
+    constraint: str
+    extras: tuple[str, ...] = ()
+    features: tuple[str, ...] = ()
+    kind: Literal["normal", "build"] | None = None
+    default_features: bool | None = None
+    scope: Literal["compile", "runtime", "provided"] | None = None
+    classifier: str | None = None
+    group_id: str | None = None
+    artifact_id: str | None = None
+    exclusions: tuple[dict[str, str], ...] = ()
+    preferred_version: str | None = None
+    rejected_versions: tuple[str, ...] = ()
+
+@dataclass(frozen=True, slots=True)
+class BuildLockLocalSource:
+    provenance_id: str
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    snapshot_id: str
+    module_path: str
+    module_root: str
+    source_file: str
+    source_sha256: str
+    go_mod_sha256: str
+    tree_sha256: str
+    archive_sha256: str

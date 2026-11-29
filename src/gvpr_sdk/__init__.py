@@ -1,5 +1,5 @@
 from .build import BuildClient, BuildTokenProvider
-from .types import BuildTarget, BuildLock, BuildLockPackage, BuildTargetDecision, NativeBinarySelection, PackageVersionScheme
+from .types import BuildTarget, BuildLock, BuildLockPackage, BuildLockDependency, BuildLockLocalSource, BuildTargetDecision, NativeBinarySelection, PackageVersionScheme
 from .environment_sync import EnvironmentSyncClient, EnvironmentSyncTokenProvider
 from .file_sync import FileSyncClient, FileSyncTokenProvider
 from .source_control import SourceControlClient, SourceControlTokenProvider
