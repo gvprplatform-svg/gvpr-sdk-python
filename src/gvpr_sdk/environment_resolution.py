@@ -109,6 +109,7 @@ class PackageSelection(TypedDict, total=False):
     version: str
     source_version: str
     version_scheme: str
+    gradle_variant: str
     artifact_ref: str
     scope: str
     integrity: str
@@ -125,13 +126,27 @@ class PackageSelection(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class PackageLockfile(TypedDict, total=False):
+    schema_version: str
+    lockfile_sha256: str
+    roots: list[dict[str, Any]]
+    packages: list[dict[str, Any]]
+    install_order: list[str]
+    build_install_order: list[str]
+    go_resolution: GoResolutionMetadata
+    target: dict[str, Any]
+    target_decisions: list[PackageTargetDecision]
+
+
 class EnvironmentResolutionResult(TypedDict, total=False):
     schema_version: str
     id: str
     status: str
     packages: list[PackageSelection]
     go_resolution: GoResolutionMetadata
-    package_lock: dict[str, Any]
+    package_lock: PackageLockfile
+    target: dict[str, Any]
+    runtime_selections: list[dict[str, Any]]
     build_install_order: list[str]
     target_decisions: list[PackageTargetDecision]
 
