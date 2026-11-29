@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import Any, TypedDict
 from urllib.parse import quote
 
 import httpx
@@ -18,6 +18,30 @@ _PEP440_RANGE = re.compile(r"^(?:\*|(?:===|~=|==|!=|>=|<=|>|<)\s*[v0-9][A-Za-z0-
 _RUNTIMES = {"python", "node", "go", "rust", "java", "ruby", "php", "dotnet", "deno", "bun"}
 _MODES = {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}
 _SCOPES = {"runtime", "build", "development", "optional", "peer"}
+class GoReplacementDecision(TypedDict, total=False):
+    old_path: str
+    old_version: str
+    new_path: str
+    new_version: str
+    source_file: str
+    applied: bool
+    selected_version: str
+    resolved_coordinate: str
+    resolved_version: str
+
+
+class GoExclusionDecision(TypedDict, total=False):
+    path: str
+    version: str
+    source_file: str
+    applied: bool
+    selected_version: str
+
+
+class GoResolutionMetadata(TypedDict):
+    replacements: list[GoReplacementDecision]
+    exclusions: list[GoExclusionDecision]
+
 
 
 def _origin(value: str) -> str:
