@@ -111,7 +111,13 @@ class BuildLockPackage:
     sha256: str
     size_bytes: int
     dependencies: tuple[BuildLockDependency, ...] = ()
-    source_coordinate: str | None = None\n    source_version: str | None = None\n    package_id: str | None = None\n    version_id: str | None = None\n    source_integrity: str | None = None\n    source_go_mod_integrity: str | None = None\n    local_source: BuildLockLocalSource | None = None
+    source_coordinate: str | None = None
+    source_version: str | None = None
+    package_id: str | None = None
+    version_id: str | None = None
+    source_integrity: str | None = None
+    source_go_mod_integrity: str | None = None
+    local_source: BuildLockLocalSource | None = None
 
 @dataclass(frozen=True, slots=True)
 class BuildTargetDecision:
