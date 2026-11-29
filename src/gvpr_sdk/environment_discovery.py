@@ -161,7 +161,7 @@ class EnvironmentDiscoveryClient:
         if workspace_snapshot_id is not None and (not isinstance(workspace_snapshot_id, str) or not _UUID.fullmatch(workspace_snapshot_id)):
             raise TypeError("Workspace snapshot ID must be a UUID.")
         if (not isinstance(go_module_root, str) or not go_module_root or len(go_module_root.encode("utf-8")) > 1024
-                or go_module_root.startswith("/") or "\\" in go_module_root
+                or go_module_root.startswith("/") or "\\" in go_module_root or ":" in go_module_root
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in go_module_root)
                 or go_module_root != "." and any(part in {"", ".", ".."} for part in go_module_root.split("/"))):
             raise TypeError("Go module root must be a safe workspace-relative path.")
