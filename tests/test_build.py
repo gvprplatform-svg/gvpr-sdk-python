@@ -27,6 +27,7 @@ def test_build_client_uses_required_scopes_and_preserves_compatibility_boundary(
         seen["authorization"] = request.headers["authorization"]
         return httpx.Response(200, json={
             "status": "lock_and_artifacts_verified",
+            "registry_verified": True,
             "target_compatibility": "not_evaluated",
             "lockfile_sha256": LOCK["lockfile_sha256"],
             "target": TARGET,
@@ -58,6 +59,7 @@ def test_build_client_rejects_bad_lock_and_target_before_transport():
 def test_build_client_rejects_untrusted_target_compatibility_claim():
     def handler(_):
         return httpx.Response(200, json={"status": "lock_and_artifacts_verified",
+            "registry_verified": True,
                                          "target_compatibility": "verified",
                                          "lockfile_sha256": LOCK["lockfile_sha256"]})
     with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
