@@ -90,6 +90,8 @@ def test_build_client_materializes_lock_into_authorized_vfs_workspace():
             **scope,
             "materializations": [{"coordinate": "npm/left-pad", "files": 2, "bytes": 128,
                                  "workspace_prefix": ".gvpr/packages/a/1.0.0"}],
+            "lockfile_path": ".gvpr/locks/" + LOCK["lockfile_sha256"] + ".json",
+            "manifest_path": ".gvpr/materializations/" + LOCK["lockfile_sha256"] + ".json",
             "install_order": ["npm/left-pad"],
         })
     with BuildClient(build_url="https://build.example.test", token_provider=token_provider,
