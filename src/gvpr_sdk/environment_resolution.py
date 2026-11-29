@@ -51,7 +51,7 @@ def _valid_package(ecosystem: str, name: str) -> bool:
     if ecosystem == "composer":
         return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}/[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name))
     if ecosystem == "go":
-        return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~/-]{0,255}", name))
+        return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~/-]{0,511}", name))
     if ecosystem == "maven":
         return bool(re.fullmatch(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+", name))
     if ecosystem in {"rubygems", "nuget"}:
