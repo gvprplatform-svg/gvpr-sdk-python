@@ -35,6 +35,54 @@ def _expected_registry_verification(lock: Mapping[str, Any]) -> tuple[bool, bool
     return not has_local, has_local
 
 
+def _validate_native_evidence(lock: Mapping[str, Any]) -> None:
+    packages = lock.get("packages")
+    decisions = lock.get("target_decisions")
+    if not isinstance(packages, list) or not isinstance(decisions, list):
+        raise TypeError("Lockfile target decisions must cover every resolved package.")
+    by_coordinate: dict[str, Mapping[str, Any]] = {}
+    for package in packages:
+        if not isinstance(package, Mapping) or not isinstance(package.get("coordinate"), str) or package["coordinate"] in by_coordinate:
+            raise TypeError("Lockfile package coordinates are invalid or duplicated.")
+        by_coordinate[package["coordinate"]] = package
+    if len(decisions) != len(by_coordinate):
+        raise TypeError("Lockfile target decisions must cover every resolved package.")
+    seen_decisions: set[str] = set()
+    for decision in decisions:
+        if not isinstance(decision, Mapping):
+            raise TypeError("Lockfile target compatibility evidence is invalid.")
+        coordinate = decision.get("coordinate")
+        if (not isinstance(coordinate, str) or coordinate in seen_decisions or coordinate not in by_coordinate
+                or decision.get("compatible") is not True or not isinstance(decision.get("checks"), list)
+                or not decision["checks"] or not isinstance(decision.get("reasons"), list) or decision["reasons"]):
+            raise TypeError("Lockfile target compatibility evidence is invalid.")
+        seen_decisions.add(coordinate)
+        files = decision.get("selected_native_files", [])
+        binaries = decision.get("selected_native_binaries", [])
+        if (not isinstance(files, list) or not isinstance(binaries, list) or len(files) != len(binaries)
+                or len(set(files)) != len(files)):
+            raise TypeError("Selected native paths and binary evidence must have one-to-one cardinality.")
+        selected: set[str] = set()
+        for binary in binaries:
+            if not isinstance(binary, Mapping):
+                raise TypeError("Selected native binary evidence is malformed.")
+            path = binary.get("path")
+            registration = binary.get("registration")
+            package_digest = by_coordinate[coordinate].get("sha256")
+            if (not isinstance(path, str) or not path or len(path) > 1024 or path.startswith("/")
+                    or "\\" in path or "\x00" in path or not path.lower().endswith(".node")
+                    or any(part in {"", ".", ".."} for part in path.split("/")) or path in selected
+                    or not isinstance(binary.get("sha256"), str) or not _DIGEST.fullmatch(binary["sha256"])
+                    or not isinstance(binary.get("artifact_sha256"), str) or not _DIGEST.fullmatch(binary["artifact_sha256"])
+                    or binary["artifact_sha256"] != package_digest
+                    or registration not in {"node-api", "node-module"}
+                    or (registration == "node-module" and not binary.get("node_abi"))):
+                raise TypeError("Selected native binary evidence is malformed or not bound to the package artifact digest.")
+            selected.add(path)
+        if any(not isinstance(path, str) or path not in selected for path in files):
+            raise TypeError("Selected native file path has no matching integrity evidence.")
+
+
 def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
     request = dict(value)
     lock = request.get("lockfile")
@@ -46,6 +94,7 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("A complete gvpr.lock/v1 lockfile is required.")
     if not isinstance(lock.get("roots"), list) or not isinstance(lock.get("packages"), list) or not isinstance(lock.get("install_order"), list):
         raise TypeError("Lockfile roots, packages and install_order must be arrays.")
+    _validate_native_evidence(lock)
     build_order = lock.get("build_install_order")
     if build_order is not None:
         packages = lock["packages"]
