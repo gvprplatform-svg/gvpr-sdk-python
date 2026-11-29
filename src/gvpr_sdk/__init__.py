@@ -1,5 +1,5 @@
 from .build import BuildClient, BuildTokenProvider
-from .types import BuildTarget
+from .types import BuildTarget, BuildLock, BuildLockPackage, BuildTargetDecision, NativeBinarySelection, PackageVersionScheme
 from .environment_sync import EnvironmentSyncClient, EnvironmentSyncTokenProvider
 from .file_sync import FileSyncClient, FileSyncTokenProvider
 from .source_control import SourceControlClient, SourceControlTokenProvider
@@ -12,6 +12,6 @@ from .errors import GvprApiError
 from .types import (CancelResult, ExecutionAttachResponse, FileEntry, FileList, ReadFileResult,
                     SnapshotDetail, SnapshotList, SnapshotRestoreResult, TenantScope, WorkspaceSnapshot)
 
-__all__ = ["BuildClient", "BuildTokenProvider", "BuildTarget", "EnvironmentSyncClient", "EnvironmentSyncTokenProvider", "GvprClient", "TokenProvider", "ProjectContextClient", "FileSyncClient", "FileSyncTokenProvider", "ProjectContextTokenProvider", "SourceControlClient", "SourceControlTokenProvider", "EnvironmentDiscoveryClient", "EnvironmentDiscoveryTokenProvider", "EnvironmentDiscoverySnapshot", "GoModuleReplacement", "GoModuleExclusion", "EnvironmentResolutionClient", "EnvironmentResolutionResult", "EnvironmentResolutionTokenProvider", "GoReplacementDecision", "GoExclusionDecision", "GoResolutionMetadata", "PackageSelection", "EnvironmentRegistryClient", "EnvironmentRegistryTokenProvider", "GvprApiError", "TenantScope", "FileEntry", "FileList",
+__all__ = ["BuildClient", "BuildTokenProvider", "BuildTarget", "BuildLock", "BuildLockPackage", "BuildTargetDecision", "NativeBinarySelection", "PackageVersionScheme", "EnvironmentSyncClient", "EnvironmentSyncTokenProvider", "GvprClient", "TokenProvider", "ProjectContextClient", "FileSyncClient", "FileSyncTokenProvider", "ProjectContextTokenProvider", "SourceControlClient", "SourceControlTokenProvider", "EnvironmentDiscoveryClient", "EnvironmentDiscoveryTokenProvider", "EnvironmentDiscoverySnapshot", "GoModuleReplacement", "GoModuleExclusion", "EnvironmentResolutionClient", "EnvironmentResolutionResult", "EnvironmentResolutionTokenProvider", "GoReplacementDecision", "GoExclusionDecision", "GoResolutionMetadata", "PackageSelection", "EnvironmentRegistryClient", "EnvironmentRegistryTokenProvider", "GvprApiError", "TenantScope", "FileEntry", "FileList",
            "ReadFileResult", "WorkspaceSnapshot", "SnapshotList", "SnapshotDetail",
            "SnapshotRestoreResult", "ExecutionAttachResponse", "CancelResult"]

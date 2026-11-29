@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 @dataclass(frozen=True, slots=True)
 class TenantScope:
@@ -90,3 +90,49 @@ class BuildTarget:
             if item:
                 value[key] = list(item)
         return value
+
+PackageVersionScheme = Literal["semver", "pep440", "gomod", "pub", "maven"]
+
+@dataclass(frozen=True, slots=True)
+class NativeBinarySelection:
+    path: str
+    sha256: str
+    artifact_sha256: str
+    registration: Literal["node-api", "node-module"]
+    node_abi: str | None = None
+    node_api: str | None = None
+
+@dataclass(frozen=True, slots=True)
+class BuildLockPackage:
+    coordinate: str
+    version: str
+    version_scheme: PackageVersionScheme
+    artifact_id: str
+    sha256: str
+    size_bytes: int
+    dependencies: tuple[dict[str, Any], ...] = ()
+    build_dependencies: tuple[dict[str, Any], ...] = ()
+
+@dataclass(frozen=True, slots=True)
+class BuildTargetDecision:
+    coordinate: str
+    compatible: bool
+    checks: tuple[str, ...] = ()
+    reasons: tuple[str, ...] = ()
+    selected_native_files: tuple[str, ...] = ()
+    selected_native_binaries: tuple[NativeBinarySelection, ...] = ()
+
+@dataclass(frozen=True, slots=True)
+class BuildLock:
+    schema_version: Literal["gvpr.lock/v1"]
+    lockfile_sha256: str
+    roots: tuple[dict[str, Any], ...]
+    packages: tuple[BuildLockPackage, ...]
+    install_order: tuple[str, ...]
+    target_decisions: tuple[BuildTargetDecision, ...] = ()
+    build_install_order: tuple[str, ...] = ()
+    target: dict[str, Any] | None = None
+
+    def to_payload(self) -> dict[str, Any]:
+        from dataclasses import asdict
+        return asdict(self)
