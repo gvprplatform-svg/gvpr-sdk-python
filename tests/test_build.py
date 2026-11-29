@@ -146,7 +146,7 @@ def test_build_client_executes_materialized_lock_through_execution_api():
     assert result["status"] == "build_execution_queued"
     assert result["execution"]["id"] == "44444444-4444-4444-8444-444444444444"
     assert seen["audience"] == "gavlix-build-service"
-    assert seen["scopes"] == ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create")
+    assert seen["scopes"] == ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create", "execution:cancel")
     assert seen["path"] == "/v1/builds/execute"
 
 
