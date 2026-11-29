@@ -90,7 +90,7 @@ def test_resolution_preserves_go_replacement_identity_and_exclusion_metadata():
         "schema_version":"gvpr.environment-resolution/v1","id":RESOLUTION,
         "packages":[{
             "ecosystem":"go","name":"example.com/original","source_name":"example.com/fork",
-            "version":"v2.4.0","version_scheme":"gomod","source_integrity":"h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "version":"v1.2.0","source_version":"v2.4.0","version_scheme":"gomod","source_integrity":"h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
             "source_go_mod_integrity":"h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
             "artifact_ref":"123e4567-e89b-42d3-a456-426614174007","scope":"runtime",
             "integrity":"a"*64,"size_bytes":128,
