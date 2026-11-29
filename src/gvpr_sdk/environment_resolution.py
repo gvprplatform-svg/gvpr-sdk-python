@@ -87,7 +87,7 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         ecosystem = item.get("ecosystem") if isinstance(item, Mapping) else None
         constraint = item.get("constraint") if isinstance(item, Mapping) else None
         native = ecosystem in {"composer", "go", "maven", "rubygems", "nuget"}
-        valid_constraint = isinstance(constraint, str) and (bool(re.fullmatch(r"[^\\x00-\\x1f\\x7f]{1,128}", constraint)) if native else bool(_PEP440_RANGE.fullmatch(constraint)) if ecosystem == "pypi" else bool(_RANGE.fullmatch(constraint)))
+        valid_constraint = isinstance(constraint, str) and (bool(re.fullmatch(r"[^\x00-\x1f\x7f]{1,128}", constraint)) if native else bool(_PEP440_RANGE.fullmatch(constraint)) if ecosystem == "pypi" else bool(_RANGE.fullmatch(constraint)))
         if not isinstance(item, Mapping) or ecosystem not in {"gvpr", "npm", "pypi", "cargo", "pub", "swift", "composer", "go", "maven", "rubygems", "nuget"} or not isinstance(item.get("name"), str) or not _valid_package(ecosystem, item["name"]) or not valid_constraint or (item.get("scope") is not None and item["scope"] not in _SCOPES):
             raise TypeError("Package override must use a supported ecosystem coordinate and native version constraint syntax.")
     return request
