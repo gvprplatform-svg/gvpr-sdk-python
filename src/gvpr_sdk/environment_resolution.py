@@ -110,6 +110,7 @@ class PackageSelection(TypedDict, total=False):
     source_version: str
     version_scheme: str
     gradle_variant: str
+    gradle_artifacts: list[GradleLockArtifact]
     artifact_ref: str
     scope: str
     integrity: str
@@ -126,6 +127,13 @@ class PackageSelection(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class GradleLockArtifact(TypedDict, total=False):
+    filename: str
+    artifact_id: str
+    sha256: str
+    size_bytes: int
+
+
 class PackageLockPackage(TypedDict, total=False):
     coordinate: str
     source_coordinate: str
@@ -135,6 +143,7 @@ class PackageLockPackage(TypedDict, total=False):
     version: str
     version_scheme: str
     gradle_variant: str
+    gradle_artifacts: list[GradleLockArtifact]
     artifact_id: str
     sha256: str
     source_integrity: str
