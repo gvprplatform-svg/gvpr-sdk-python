@@ -66,3 +66,47 @@ def test_build_client_rejects_untrusted_target_compatibility_claim():
                      transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(GvprApiError):
             client.validate_lock({"lockfile": LOCK, "target": TARGET})
+
+
+def test_build_client_materializes_lock_into_authorized_vfs_workspace():
+    scope = {
+        "organization_id": "11111111-1111-4111-8111-111111111111",
+        "project_id": "22222222-2222-4222-8222-222222222222",
+        "workspace_id": "33333333-3333-4333-8333-333333333333",
+    }
+    seen = {}
+    def token_provider(audience, scopes):
+        seen["audience"] = audience
+        seen["scopes"] = tuple(scopes)
+        return "delegated-token"
+    def handler(request):
+        seen["path"] = request.url.path
+        seen["body"] = request.read()
+        return httpx.Response(200, json={
+            "status": "lock_and_artifacts_verified_and_materialized",
+            "registry_verified": True,
+            "target_compatibility": "not_evaluated",
+            "lockfile_sha256": LOCK["lockfile_sha256"],
+            **scope,
+            "materializations": [{"coordinate": "npm/left-pad", "files": 2, "bytes": 128,
+                                 "workspace_prefix": ".gvpr/packages/a/1.0.0"}],
+            "install_order": ["npm/left-pad"],
+        })
+    with BuildClient(build_url="https://build.example.test", token_provider=token_provider,
+                     transport=httpx.MockTransport(handler)) as client:
+        result = client.materialize_lock({"lockfile": LOCK, "target": TARGET, **scope})
+    assert result["status"] == "lock_and_artifacts_verified_and_materialized"
+    assert seen["audience"] == "gavlix-build-service"
+    assert seen["scopes"] == ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write")
+    assert seen["path"] == "/v1/builds/materialize-lock"
+
+
+def test_build_client_rejects_invalid_workspace_scope_before_transport():
+    calls = []
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(500))) as client:
+        with pytest.raises(TypeError):
+            client.materialize_lock({"lockfile": LOCK, "target": TARGET, "organization_id": "bad",
+                                     "project_id": "22222222-2222-4222-8222-222222222222",
+                                     "workspace_id": "33333333-3333-4333-8333-333333333333"})
+    assert calls == []
