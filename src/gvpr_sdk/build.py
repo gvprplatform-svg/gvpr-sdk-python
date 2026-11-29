@@ -36,7 +36,11 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Lockfile roots, packages and install_order must be arrays.")
     if not isinstance(target, Mapping) or target.get("operating_system") not in {"linux", "windows", "darwin"} or target.get("architecture") not in {"amd64", "arm64", "arm", "386"}:
         raise TypeError("Build target OS and architecture are invalid.")
-    for key in ("libc", "abi", "runtime", "runtime_version"):
+    if target.get("libc") is not None and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
+        raise TypeError("Build target libc is invalid.")
+    if target.get("execution_mode") is not None and target["execution_mode"] not in {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}:
+        raise TypeError("Build target execution mode is invalid.")
+    for key in ("abi", "runtime", "runtime_version"):
         item = target.get(key)
         if item is not None and (not isinstance(item, str) or len(item) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)):
             raise TypeError("Build target metadata is invalid.")
