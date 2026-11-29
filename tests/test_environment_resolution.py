@@ -70,3 +70,16 @@ def test_resolution_target_and_reserved_namespace_validation_match_contract():
     invalid_package={"request_id":"resolve-2","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"},"package_overrides":[{"ecosystem":"gvpr","name":"npm/express","constraint":"^4.0.0"}]}
     with pytest.raises(TypeError):
         _validate_request(invalid_package)
+
+
+def test_native_ecosystem_overrides_are_preserved_without_semver_coercion():
+    from gvpr_sdk.environment_resolution import _validate_request
+    base={"request_id":"resolve-native","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"}}
+    packages=[
+        {"ecosystem":"go","name":"github.com/example/module/v2","constraint":"v2.1.0"},
+        {"ecosystem":"maven","name":"org.example:library","constraint":"[1.2,2.0)"},
+        {"ecosystem":"rubygems","name":"rails","constraint":"~> 7.1"},
+        {"ecosystem":"nuget","name":"Newtonsoft.Json","constraint":"[13.0.1]"},
+    ]
+    result=_validate_request({**base,"package_overrides":packages})
+    assert result["package_overrides"]==packages
