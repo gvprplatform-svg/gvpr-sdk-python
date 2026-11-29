@@ -41,7 +41,7 @@ def test_build_client_uses_required_scopes_and_preserves_compatibility_boundary(
     assert result["status"] == "lock_and_artifacts_verified"
     assert result["target_compatibility"] == "not_evaluated"
     assert seen["audience"] == "gavlix-build-service"
-    assert seen["scopes"] == ("build:execute", "artifact:inspect")
+    assert seen["scopes"] == ("build:execute", "artifact:inspect", "packages:read")
     assert seen["authorization"] == "Bearer delegated-token"
 
 
