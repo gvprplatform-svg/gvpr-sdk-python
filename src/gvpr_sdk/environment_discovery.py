@@ -33,6 +33,8 @@ class GoModuleExclusion(TypedDict):
 
 
 class EnvironmentDiscoveryResult(TypedDict, total=False):
+    workspace_snapshot_id: str
+    go_module_root: str
     ecosystems: list[str]
     manifests: list[dict[str, Any]]
     dependencies: list[dict[str, Any]]
@@ -147,13 +149,22 @@ class EnvironmentDiscoveryClient:
     def create(self, organization_id: str, project_id: str, workspace_id: str, *,
                request_id: str, files: Sequence[Mapping[str, Any]],
                source_revision: str = "",
-               runtime_observations: Sequence[Mapping[str, str]] = ()) -> EnvironmentDiscoverySnapshot:
+               runtime_observations: Sequence[Mapping[str, str]] = (),
+               workspace_snapshot_id: str | None = None,
+               go_module_root: str = ".") -> EnvironmentDiscoverySnapshot:
         if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id)):
             raise TypeError("Organization, project and workspace IDs must be UUIDs.")
         if not isinstance(request_id, str) or not _REQUEST_ID.fullmatch(request_id):
             raise TypeError("Discovery request ID is invalid.")
         if not isinstance(source_revision, str) or len(source_revision) > 512 or any(ch in source_revision for ch in "\r\n\x00"):
             raise TypeError("Source revision is invalid.")
+        if workspace_snapshot_id is not None and (not isinstance(workspace_snapshot_id, str) or not _UUID.fullmatch(workspace_snapshot_id)):
+            raise TypeError("Workspace snapshot ID must be a UUID.")
+        if (not isinstance(go_module_root, str) or not go_module_root or len(go_module_root.encode("utf-8")) > 1024
+                or go_module_root.startswith("/") or "\\" in go_module_root
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in go_module_root)
+                or go_module_root != "." and any(part in {"", ".", ".."} for part in go_module_root.split("/"))):
+            raise TypeError("Go module root must be a safe workspace-relative path.")
         if not 1 <= len(files) <= 4096 or len(runtime_observations) > 64:
             raise TypeError("Discovery file or runtime observation count is outside limits.")
         encoded_files: list[dict[str, str]] = []
@@ -173,7 +184,9 @@ class EnvironmentDiscoveryClient:
             encoded_files.append({"path": path, "content_base64": base64.b64encode(data).decode("ascii"),
                                   "sha256": hashlib.sha256(data).hexdigest()})
         body = {"request_id": request_id, "workspace_id": workspace_id, "source_revision": source_revision,
-                "files": encoded_files, "runtime_observations": list(runtime_observations)}
+                "files": encoded_files, "runtime_observations": list(runtime_observations), "go_module_root": go_module_root}
+        if workspace_snapshot_id is not None:
+            body["workspace_snapshot_id"] = workspace_snapshot_id
         return self._request("POST", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries", body)
 
     def get(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentDiscoverySnapshot:
