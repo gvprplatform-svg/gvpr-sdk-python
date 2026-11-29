@@ -39,9 +39,31 @@ class GoExclusionDecision(TypedDict, total=False):
     selected_version: str
 
 
-class GoResolutionMetadata(TypedDict):
+class GoWorkspaceMainModule(TypedDict, total=False):
+    module_root: str
+    module_path: str
+    go_version: str
+    go_mod_sha256: str
+    requirements: list[dict[str, Any]]
+
+
+class GoWorkspaceProvenance(TypedDict, total=False):
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    snapshot_id: str
+    workspace_file: str
+    workspace_sha256: str
+    go_version: str
+    toolchain: str
+    main_modules: list[GoWorkspaceMainModule]
+
+
+class GoResolutionMetadata(TypedDict, total=False):
     replacements: list[GoReplacementDecision]
     exclusions: list[GoExclusionDecision]
+    workspace: GoWorkspaceProvenance
+    main_module_go_version: str
 
 
 class LocalSourceProvenance(TypedDict):
