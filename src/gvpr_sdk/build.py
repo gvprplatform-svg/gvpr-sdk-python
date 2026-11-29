@@ -81,7 +81,7 @@ class BuildClient:
         try:
             response = self._client.post(self._origin + "/v1/builds/validate-lock", json=body,
                                          headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
-                                                  "Cache-Control": "no-store"}, follow_redirects=False)
+                                                  "Cache-Control": "no-store"}, timeout=httpx.Timeout(900.0), follow_redirects=False)
         except httpx.HTTPError as exc:
             raise GvprApiError("build", 503, "transport_unavailable", str(exc)) from exc
         self._client.cookies.clear()
