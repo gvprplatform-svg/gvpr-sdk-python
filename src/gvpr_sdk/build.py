@@ -176,3 +176,41 @@ class BuildClient:
         if result.get("status") != "build_execution_queued" or result.get("registry_verified") is not True or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete execution result.")
         return result
+
+    def get_execution(self, scope: Mapping[str, str]) -> dict[str, Any]:
+        return self._execution_request(scope, "GET", "", ("build:execute", "execution:read"))
+
+    def attach_execution(self, scope: Mapping[str, str]) -> dict[str, Any]:
+        return self._execution_request(scope, "POST", "/attach", ("build:execute", "execution:read"))
+
+    def cancel_execution(self, scope: Mapping[str, str]) -> dict[str, Any]:
+        return self._execution_request(scope, "DELETE", "", ("build:execute", "execution:cancel"))
+
+    def _execution_request(self, scope: Mapping[str, str], method: str, suffix: str, scopes: tuple[str, ...]) -> dict[str, Any]:
+        values = [scope.get(key, "") for key in ("organization_id", "project_id", "workspace_id", "execution_id")]
+        try:
+            for value in values:
+                if str(uuid.UUID(value)) != value.lower():
+                    raise ValueError
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise TypeError("Organization, project, workspace and execution UUIDs are required.") from exc
+        token = self._token_provider(_AUDIENCE, scopes)
+        path = "/v1/builds/executions/" + "/".join(values) + suffix
+        try:
+            response = self._client.request(method, self._origin + path, json={} if method == "POST" else None,
+                                            headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
+                                                     "Cache-Control": "no-store"}, timeout=httpx.Timeout(30.0),
+                                            follow_redirects=False)
+        except httpx.HTTPError as exc:
+            raise GvprApiError("build", 503, "transport_unavailable", str(exc)) from exc
+        try:
+            result = response.json()
+        except ValueError as exc:
+            raise GvprApiError("build", 502, "invalid_response", "Execution API returned malformed JSON.") from exc
+        if response.status_code < 200 or response.status_code >= 300:
+            record = result.get("error", {}) if isinstance(result, dict) else {}
+            raise GvprApiError("build", response.status_code, record.get("code", "execution_failed") if isinstance(record, dict) else "execution_failed",
+                               record.get("message", "Execution request failed.") if isinstance(record, dict) else "Execution request failed.")
+        if not isinstance(result, dict):
+            raise GvprApiError("build", 502, "invalid_response", "Execution API returned an invalid response.")
+        return result
