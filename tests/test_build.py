@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from gvpr_sdk import BuildClient, GvprApiError
+
+LOCK = {
+    "schema_version": "gvpr.lock/v1",
+    "lockfile_sha256": "a" * 64,
+    "roots": [{"coordinate": "npm/left-pad", "constraint": "^1.0.0"}],
+    "packages": [{"coordinate": "npm/left-pad", "artifact_id": "123e4567-e89b-12d3-a456-426614174000",
+                  "sha256": "b" * 64, "size_bytes": 32}],
+    "install_order": ["npm/left-pad"],
+}
+TARGET = {"operating_system": "linux", "architecture": "amd64", "libc": "glibc", "execution_mode": "local-process"}
+
+
+def test_build_client_uses_required_scopes_and_preserves_compatibility_boundary():
+    seen = {}
+    def token_provider(audience, scopes):
+        seen["audience"] = audience
+        seen["scopes"] = tuple(scopes)
+        return "delegated-token"
+    def handler(request):
+        seen["body"] = request.read()
+        seen["authorization"] = request.headers["authorization"]
+        return httpx.Response(200, json={
+            "status": "lock_and_artifacts_verified",
+            "target_compatibility": "not_evaluated",
+            "lockfile_sha256": LOCK["lockfile_sha256"],
+            "target": TARGET,
+            "verified_artifacts": [{"coordinate": "npm/left-pad", "artifact_id": LOCK["packages"][0]["artifact_id"],
+                                    "sha256": "b" * 64, "size_bytes": 32, "content_type": "application/octet-stream"}],
+            "install_order": ["npm/left-pad"],
+        })
+    with BuildClient(build_url="https://build.example.test", token_provider=token_provider,
+                     transport=httpx.MockTransport(handler)) as client:
+        result = client.validate_lock({"lockfile": LOCK, "target": TARGET})
+    assert result["status"] == "lock_and_artifacts_verified"
+    assert result["target_compatibility"] == "not_evaluated"
+    assert seen["audience"] == "gavlix-build-service"
+    assert seen["scopes"] == ("build:execute", "artifact:inspect")
+    assert seen["authorization"] == "Bearer delegated-token"
+
+
+def test_build_client_rejects_bad_lock_and_target_before_transport():
+    calls = []
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda request: calls.append(request) or httpx.Response(500))) as client:
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": {**LOCK, "lockfile_sha256": "bad"}, "target": TARGET})
+        with pytest.raises(TypeError):
+            client.validate_lock({"lockfile": LOCK, "target": {**TARGET, "architecture": "mips"}})
+    assert calls == []
+
+
+def test_build_client_rejects_untrusted_target_compatibility_claim():
+    def handler(_):
+        return httpx.Response(200, json={"status": "lock_and_artifacts_verified",
+                                         "target_compatibility": "verified",
+                                         "lockfile_sha256": LOCK["lockfile_sha256"]})
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(GvprApiError):
+            client.validate_lock({"lockfile": LOCK, "target": TARGET})
