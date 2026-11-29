@@ -55,6 +55,7 @@ class EnvironmentDiscoveryResult(TypedDict, total=False):
     go_module_exclusions: list[GoModuleExclusion]
     go_module_versions: dict[str, str]
     go_workspace: GoWorkspace
+    gradle_configurations: list[dict[str, Any]]
     runtime_observations: list[dict[str, Any]]
     diagnostics: list[dict[str, Any]]
 
