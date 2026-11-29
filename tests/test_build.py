@@ -12,6 +12,8 @@ LOCK = {
     "packages": [{"coordinate": "npm/left-pad", "artifact_id": "123e4567-e89b-12d3-a456-426614174000",
                   "sha256": "b" * 64, "size_bytes": 32}],
     "install_order": ["npm/left-pad"],
+    "target": {"os": "linux", "arch": "amd64", "libc": "glibc", "execution_mode": "local-process"},
+    "target_decisions": [{"coordinate": "npm/left-pad", "compatible": True, "checks": ["platform"], "reasons": []}],
 }
 TARGET = {"operating_system": "linux", "architecture": "amd64", "libc": "glibc", "execution_mode": "local-process"}
 
