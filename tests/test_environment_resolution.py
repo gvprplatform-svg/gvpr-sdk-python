@@ -83,3 +83,29 @@ def test_native_ecosystem_overrides_are_preserved_without_semver_coercion():
     ]
     result=_validate_request({**base,"package_overrides":packages})
     assert result["package_overrides"]==packages
+
+
+def test_resolution_preserves_go_replacement_identity_and_exclusion_metadata():
+    payload={
+        "schema_version":"gvpr.environment-resolution/v1","id":RESOLUTION,
+        "packages":[{
+            "ecosystem":"go","name":"example.com/original","source_name":"example.com/fork",
+            "version":"v2.4.0","version_scheme":"gomod","source_integrity":"h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "source_go_mod_integrity":"h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=",
+            "artifact_ref":"123e4567-e89b-42d3-a456-426614174007","scope":"runtime",
+            "integrity":"a"*64,"size_bytes":128,
+        }],
+        "go_resolution":{
+            "replacements":[{"old_path":"example.com/original","new_path":"example.com/fork","new_version":"v2.4.0","source_file":"go.mod","applied":True,"selected_version":"v1.2.0","resolved_coordinate":"gomod/x","resolved_version":"v2.4.0"}],
+            "exclusions":[{"path":"example.com/original","version":"v1.1.0","source_file":"go.mod","applied":True}],
+        },
+    }
+    with EnvironmentResolutionClient(
+        resolution_url="https://resolution.example.test",
+        token_provider=lambda *_:"token",
+        transport=httpx.MockTransport(lambda _:httpx.Response(200,json=payload)),
+    ) as client:
+        result=client.get(ORG,PROJECT,WORKSPACE,RESOLUTION)
+    assert result["packages"][0]["source_name"]=="example.com/fork"
+    assert result["go_resolution"]["replacements"][0]["resolved_version"]=="v2.4.0"
+    assert result["go_resolution"]["exclusions"][0]["applied"] is True
