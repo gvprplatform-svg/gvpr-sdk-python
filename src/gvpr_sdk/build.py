@@ -43,6 +43,13 @@ def _validate(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("A complete gvpr.lock/v1 lockfile is required.")
     if not isinstance(lock.get("roots"), list) or not isinstance(lock.get("packages"), list) or not isinstance(lock.get("install_order"), list):
         raise TypeError("Lockfile roots, packages and install_order must be arrays.")
+    build_order = lock.get("build_install_order")
+    if build_order is not None:
+        packages = lock["packages"]
+        coordinates = {package.get("coordinate") for package in packages if isinstance(package, Mapping)}
+        if not isinstance(build_order, list) or len(build_order) != len(set(build_order)) or any(not isinstance(item, str) or item not in coordinates for item in build_order):
+            raise TypeError("Lockfile build_install_order must contain unique resolved package coordinates.")
+
     if not isinstance(target, Mapping) or target.get("operating_system") not in {"linux", "windows", "darwin"} or target.get("architecture") not in {"amd64", "arm64", "arm", "386"}:
         raise TypeError("Build target OS and architecture are invalid.")
     if target.get("libc") is not None and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
