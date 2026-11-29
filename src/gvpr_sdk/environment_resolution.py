@@ -168,6 +168,13 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("Resolution execution mode is invalid.")
     if target.get("libc") is not None and target["libc"] not in {"none", "glibc", "musl", "msvc", "mingw", "libSystem"}:
         raise TypeError("Resolution target C runtime is invalid.")
+    mode = target.get("execution_mode") or "local-process"
+    if target.get("libc") == "none" and mode != "local-process":
+        raise TypeError("A container target requires an explicit platform C runtime.")
+    if mode in {"cloud-container", "cloud-microvm"}:
+        valid_libcs = {"linux": {"glibc", "musl"}, "windows": {"msvc", "mingw"}, "darwin": {"libSystem"}}[target["os"]]
+        if target.get("libc") not in valid_libcs:
+            raise TypeError("Container target C runtime does not match its operating system.")
     if target.get("abi") is not None and (not isinstance(target["abi"], str) or len(target["abi"]) > 64 or any(ord(ch) < 32 or ord(ch) == 127 for ch in target["abi"])):
         raise TypeError("Resolution target ABI is invalid.")
     for field, limit in (("rust_target", 128),):
