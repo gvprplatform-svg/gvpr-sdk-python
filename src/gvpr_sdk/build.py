@@ -148,7 +148,7 @@ class BuildClient:
         argv = body.get("argv")
         if (not isinstance(body.get("environment_name"), str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", body["environment_name"]) or
             not isinstance(body.get("environment_version"), str) or not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", body["environment_version"]) or
-            not isinstance(body.get("idempotency_key"), str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", body["idempotency_key"]) or
+            not isinstance(body.get("idempotency_key"), str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", body["idempotency_key"]) or
             not isinstance(argv, list) or not 1 <= len(argv) <= 128 or any(not isinstance(arg, str) or not arg or len(arg) > 4096 or "\\x00" in arg for arg in argv) or sum(map(len, argv)) > 65536):
             raise TypeError("Build execution command or environment metadata is invalid.")
         token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create"))
