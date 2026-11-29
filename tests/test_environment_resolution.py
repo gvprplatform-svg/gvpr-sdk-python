@@ -107,5 +107,6 @@ def test_resolution_preserves_go_replacement_identity_and_exclusion_metadata():
     ) as client:
         result=client.get(ORG,PROJECT,WORKSPACE,RESOLUTION)
     assert result["packages"][0]["source_name"]=="example.com/fork"
+    assert result["packages"][0]["source_version"]=="v2.4.0"
     assert result["go_resolution"]["replacements"][0]["resolved_version"]=="v2.4.0"
     assert result["go_resolution"]["exclusions"][0]["applied"] is True
