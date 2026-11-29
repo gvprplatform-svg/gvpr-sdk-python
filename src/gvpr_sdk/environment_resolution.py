@@ -81,6 +81,7 @@ class EnvironmentResolutionResult(TypedDict, total=False):
     status: str
     packages: list[PackageSelection]
     go_resolution: GoResolutionMetadata
+    package_lock: dict[str, Any]
 
 
 
