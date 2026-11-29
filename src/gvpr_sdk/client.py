@@ -211,7 +211,7 @@ class GvprClient:
             request.get("environment_name"), request.get("environment_version"),
             request.get("argv"), request.get("idempotency_key"),
         )
-        if set(request) != {"environment_name", "environment_version", "argv", "idempotency_key"}:
+        if set(request) != {"environment_name", "environment_version", "lockfile_sha256", "argv", "idempotency_key"}:
             raise TypeError("Execution request contains missing or unsupported fields.")
         if not isinstance(env, str) or not _ENV.fullmatch(env):
             raise TypeError("environment_name is invalid.")
@@ -221,6 +221,9 @@ class GvprClient:
             raise TypeError("argv must contain 1–128 strings and a non-empty executable.")
         if any(not isinstance(arg, str) or len(arg) > 4096 or chr(0) in arg for arg in argv):
             raise TypeError("argv contains an invalid argument.")
+        lock_digest = request.get("lockfile_sha256")
+        if not isinstance(lock_digest, str) or not re.fullmatch(r"[a-f0-9]{64}", lock_digest):
+            raise TypeError("lockfile_sha256 must be a lowercase SHA-256 digest.")
         if not isinstance(key, str) or not _IDEMPOTENCY.fullmatch(key):
             raise TypeError("idempotency_key is invalid.")
         return self._request(
