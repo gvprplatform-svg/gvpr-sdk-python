@@ -182,6 +182,22 @@ def _validate_request(value: Mapping[str, Any]) -> dict[str, Any]:
         values = target.get(field, {})
         if not isinstance(values, Mapping) or len(values) > limit or any(not isinstance(key, str) or not key or len(key) > 32 or not isinstance(value, str) or len(value) > 256 for key, value in values.items()):
             raise TypeError("Resolution target environment map is invalid.")
+    gradle_attributes = target.get("gradle_attributes", {})
+    if not isinstance(gradle_attributes, Mapping) or len(gradle_attributes) > 64 or any(
+        not isinstance(key, str) or not key or len(key) > 256
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in key)
+        or not isinstance(value, str) or not value or len(value) > 256
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+        for key, value in gradle_attributes.items()
+    ):
+        raise TypeError("Resolution Gradle attribute map is invalid.")
+    gradle_capabilities = target.get("gradle_capabilities", [])
+    if not isinstance(gradle_capabilities, list) or len(gradle_capabilities) > 128 or any(
+        not isinstance(item, str) or not item or len(item) > 512
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in item)
+        for item in gradle_capabilities
+    ) or len(set(gradle_capabilities)) != len(gradle_capabilities):
+        raise TypeError("Resolution Gradle capability list is invalid.")
     tags = target.get("python_supported_tags", [])
     if not isinstance(tags, list) or len(tags) > 4096 or len(tags) != len(set(tags)) or any(not isinstance(tag, str) or len(tag) > 128 or not re.fullmatch(r"[A-Za-z0-9._]+-[A-Za-z0-9._]+-[A-Za-z0-9._]+", tag) for tag in tags):
         raise TypeError("Resolution Python wheel tag order is invalid.")
