@@ -5,7 +5,7 @@ import hashlib
 import re
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, TypedDict
 from urllib.parse import quote
 
 import httpx
@@ -17,6 +17,45 @@ _AUDIENCE = "gavlix-environment-discovery-service"
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", re.I)
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SENSITIVE = {".aws", ".ssh", "secrets", "credentials"}
+
+class GoModuleReplacement(TypedDict, total=False):
+    old_path: str
+    old_version: str
+    new_path: str
+    new_version: str
+    source_file: str
+
+
+class GoModuleExclusion(TypedDict):
+    path: str
+    version: str
+    source_file: str
+
+
+class EnvironmentDiscoveryResult(TypedDict, total=False):
+    ecosystems: list[str]
+    manifests: list[dict[str, Any]]
+    dependencies: list[dict[str, Any]]
+    runtime_constraints: list[dict[str, Any]]
+    go_module_replacements: list[GoModuleReplacement]
+    go_module_exclusions: list[GoModuleExclusion]
+    runtime_observations: list[dict[str, Any]]
+    diagnostics: list[dict[str, Any]]
+
+
+class EnvironmentDiscoverySnapshot(TypedDict, total=False):
+    schema_version: str
+    id: str
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    created_by: str
+    request_id: str
+    source_revision: str
+    input_sha256: str
+    result: EnvironmentDiscoveryResult
+    created_at: str
+
 
 
 def _sensitive(path: str) -> bool:
@@ -108,7 +147,7 @@ class EnvironmentDiscoveryClient:
     def create(self, organization_id: str, project_id: str, workspace_id: str, *,
                request_id: str, files: Sequence[Mapping[str, Any]],
                source_revision: str = "",
-               runtime_observations: Sequence[Mapping[str, str]] = ()) -> dict[str, Any]:
+               runtime_observations: Sequence[Mapping[str, str]] = ()) -> EnvironmentDiscoverySnapshot:
         if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id)):
             raise TypeError("Organization, project and workspace IDs must be UUIDs.")
         if not isinstance(request_id, str) or not _REQUEST_ID.fullmatch(request_id):
@@ -137,7 +176,7 @@ class EnvironmentDiscoveryClient:
                 "files": encoded_files, "runtime_observations": list(runtime_observations)}
         return self._request("POST", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries", body)
 
-    def get(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> dict[str, Any]:
+    def get(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentDiscoverySnapshot:
         if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id, discovery_id)):
             raise TypeError("Organization, project, workspace and discovery IDs must be UUIDs.")
         return self._request("GET", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries/{quote(discovery_id)}")
