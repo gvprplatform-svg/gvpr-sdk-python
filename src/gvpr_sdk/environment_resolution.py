@@ -28,6 +28,7 @@ class GoReplacementDecision(TypedDict, total=False):
     selected_version: str
     resolved_coordinate: str
     resolved_version: str
+    local_provenance_id: str
 
 
 class GoExclusionDecision(TypedDict, total=False):
@@ -41,6 +42,20 @@ class GoExclusionDecision(TypedDict, total=False):
 class GoResolutionMetadata(TypedDict):
     replacements: list[GoReplacementDecision]
     exclusions: list[GoExclusionDecision]
+
+
+class LocalSourceProvenance(TypedDict):
+    provenance_id: str
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    snapshot_id: str
+    module_path: str
+    module_root: str
+    source_file: str
+    source_sha256: str
+    tree_sha256: str
+    archive_sha256: str
 
 
 class PackageSelection(TypedDict, total=False):
@@ -57,6 +72,7 @@ class PackageSelection(TypedDict, total=False):
     source_go_mod_integrity: str
     size_bytes: int
     dependencies: list[str]
+    local_source: LocalSourceProvenance
 
 
 class EnvironmentResolutionResult(TypedDict, total=False):
