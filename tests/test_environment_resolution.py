@@ -126,3 +126,15 @@ def test_gradle_target_attributes_and_capabilities_are_validated_and_preserved()
         _validate_request({**request, "target": {**target, "gradle_capabilities": ["org.example:codec", "org.example:codec"]}})
     with pytest.raises(TypeError):
         _validate_request({**request, "target": {**target, "gradle_attributes": {"": "bad"}}})
+
+def test_resolution_rejects_container_targets_with_missing_or_mismatched_libc():
+    from gvpr_sdk.environment_resolution import _validate_request
+    base = {"request_id": "container-target", "discovery_id": DISCOVERY}
+    local = {**base, "target": {"os": "linux", "arch": "amd64", "libc": "none"}}
+    assert _validate_request(local)["target"]["libc"] == "none"
+    with pytest.raises(TypeError):
+        _validate_request({**base, "target": {"os": "linux", "arch": "amd64", "execution_mode": "cloud-container", "libc": "none"}})
+    with pytest.raises(TypeError):
+        _validate_request({**base, "target": {"os": "windows", "arch": "amd64", "execution_mode": "cloud-container", "libc": "glibc"}})
+    valid = {**base, "target": {"os": "linux", "arch": "amd64", "execution_mode": "cloud-container", "libc": "glibc"}}
+    assert _validate_request(valid)["target"]["libc"] == "glibc"
