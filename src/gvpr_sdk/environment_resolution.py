@@ -17,7 +17,7 @@ _RANGE = re.compile(r"^[0-9A-Za-z.*+<>=~^|,\s-]{1,128}$")
 _PEP440_RANGE = re.compile(r"^(?:\*|(?:===|~=|==|!=|>=|<=|>|<)\s*[v0-9][A-Za-z0-9.!+_-]*(?:\s*,\s*(?:===|~=|==|!=|>=|<=|>|<)\s*[v0-9][A-Za-z0-9.!+_-]*)*)$")
 _RUNTIMES = {"python", "node", "go", "rust", "java", "ruby", "php", "dotnet", "deno", "bun"}
 _MODES = {"local-process", "cloud-container", "cloud-wasm", "cloud-microvm"}
-_SCOPES = {"runtime", "build", "development", "optional", "peer"}
+_SCOPES = {"compile", "runtime", "provided", "test", "system", "build", "development", "optional", "peer"}
 class GoReplacementDecision(TypedDict, total=False):
     old_path: str
     old_version: str
@@ -96,6 +96,11 @@ class PackageSelection(TypedDict, total=False):
     size_bytes: int
     dependencies: list[str]
     build_dependencies: list[str]
+    dependency_edges: list[dict[str, Any]]
+    build_dependency_edges: list[dict[str, Any]]
+    group_id: str
+    artifact_id: str
+    classifier: str
     local_source: LocalSourceProvenance
 
 
@@ -106,6 +111,8 @@ class EnvironmentResolutionResult(TypedDict, total=False):
     packages: list[PackageSelection]
     go_resolution: GoResolutionMetadata
     package_lock: dict[str, Any]
+    build_install_order: list[str]
+    target_decisions: list[dict[str, Any]]
 
 
 
@@ -142,7 +149,7 @@ def _valid_package(ecosystem: str, name: str) -> bool:
     if ecosystem == "go":
         return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._~/-]{0,511}", name))
     if ecosystem == "maven":
-        return bool(re.fullmatch(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+", name))
+        return bool(re.fullmatch(r"[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+(?::[A-Za-z0-9_.-]+)?", name))
     if ecosystem in {"rubygems", "nuget"}:
         return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name))
     return False
