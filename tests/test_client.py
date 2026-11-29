@@ -42,7 +42,7 @@ def test_execution_create_requests_only_execution_api_scope():
     client, requests, tokens = make_client(handler)
     result = client.create_execution(SCOPE, {
         "environment_name": "python", "environment_version": "3.12.0",
-        "argv": ["python", "-V"], "idempotency_key": "idem-1",
+        "lockfile_sha256": "a" * 64, "argv": ["python", "-V"], "idempotency_key": "idem-1",
     })
     assert result["status"] == "QUEUED"
     assert tokens[0] == ("gavlix-execution-api-service", ("execution:create",))
