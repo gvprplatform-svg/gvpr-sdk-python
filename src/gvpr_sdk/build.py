@@ -140,7 +140,9 @@ class BuildClient:
             raise GvprApiError("build", response.status_code, record.get("code", "request_failed") if isinstance(record, dict) else "request_failed",
                                record.get("message", "Build Service request failed.") if isinstance(record, dict) else "Build Service request failed.")
         expected_registry, has_local = _expected_registry_verification(body["lockfile"])
-        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified_and_materialized" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or any(result.get(key) != body[key] for key in ("organization_id", "project_id", "workspace_id")) or not isinstance(result.get("materializations"), list) or len(result["materializations"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]) or (has_local and not isinstance(result.get("go_mod_overlay_path"), str)):
+        go_resolution = body["lockfile"].get("go_resolution")
+        has_workspace = isinstance(go_resolution, Mapping) and isinstance(go_resolution.get("workspace"), Mapping)
+        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified_and_materialized" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or any(result.get(key) != body[key] for key in ("organization_id", "project_id", "workspace_id")) or not isinstance(result.get("materializations"), list) or len(result["materializations"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]) or ((has_workspace and (not isinstance(result.get("go_work_file_path"), str) or not isinstance(result.get("go_overlay_path"), str))) or (has_local and not has_workspace and not isinstance(result.get("go_mod_overlay_path"), str))):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete materialization result.")
         return result
 
@@ -157,11 +159,13 @@ class BuildClient:
             raise TypeError("Build execution currently supports only linux/amd64 cloud-container targets.")
         argv = body.get("argv")
         expected_registry, has_local = _expected_registry_verification(body["lockfile"])
-        max_argv = 125 if has_local else 128
+        go_resolution = body["lockfile"].get("go_resolution")
+        has_workspace = isinstance(go_resolution, Mapping) and isinstance(go_resolution.get("workspace"), Mapping)
+        max_argv = 125 if has_local or has_workspace else 128
         if (not isinstance(body.get("environment_name"), str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", body["environment_name"]) or
             not isinstance(body.get("environment_version"), str) or not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", body["environment_version"]) or
             not isinstance(body.get("idempotency_key"), str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", body["idempotency_key"]) or
-            not isinstance(argv, list) or not 1 <= len(argv) <= max_argv or any(not isinstance(arg, str) or not arg or len(arg) > 4096 or "\\x00" in arg for arg in argv) or sum(map(len, argv)) > (64000 if has_local else 65536)):
+            not isinstance(argv, list) or not 1 <= len(argv) <= max_argv or any(not isinstance(arg, str) or not arg or len(arg) > 4096 or "\\x00" in arg for arg in argv) or sum(map(len, argv)) > (64000 if has_local or has_workspace else 65536)):
             raise TypeError("Build execution command or environment metadata is invalid.")
         token = self._token_provider(_AUDIENCE, ("build:execute", "artifact:inspect", "artifact:read", "packages:read", "vfs:file:read", "vfs:file:write", "execution:create", "execution:cancel"))
         if not isinstance(token, str) or not token or token.strip() != token:
@@ -185,7 +189,7 @@ class BuildClient:
             uuid.UUID(execution.get("id", ""))
         except (ValueError, AttributeError, TypeError) as exc:
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid execution identity.") from exc
-        if result.get("status") != "build_execution_queued" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or (has_local and not isinstance(result.get("go_mod_overlay_path"), str)):
+        if result.get("status") != "build_execution_queued" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "not_evaluated" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or ((has_workspace and (not isinstance(result.get("go_work_file_path"), str) or not isinstance(result.get("go_overlay_path"), str))) or (has_local and not has_workspace and not isinstance(result.get("go_mod_overlay_path"), str))):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete execution result.")
         return result
 
