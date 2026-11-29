@@ -157,7 +157,7 @@ class BuildClient:
             raise TypeError("Build execution currently supports only linux/amd64 cloud-container targets.")
         argv = body.get("argv")
         expected_registry, has_local = _expected_registry_verification(body["lockfile"])
-        max_argv = 126 if has_local else 128
+        max_argv = 125 if has_local else 128
         if (not isinstance(body.get("environment_name"), str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,30}[a-z0-9]", body["environment_name"]) or
             not isinstance(body.get("environment_version"), str) or not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", body["environment_version"]) or
             not isinstance(body.get("idempotency_key"), str) or not re.fullmatch(r"[A-Za-z0-9._:-]{16,128}", body["idempotency_key"]) or
