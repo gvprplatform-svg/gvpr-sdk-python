@@ -43,7 +43,9 @@ def test_resolution_get_and_request_validation():
             client.create(ORG,PROJECT,WORKSPACE,{"request_id":"bad id","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"}})
         with pytest.raises(TypeError):
             client.create(ORG,PROJECT,WORKSPACE,{"request_id":"resolve-1","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"},"package_overrides":[{"ecosystem":"pypi","name":"fastapi","constraint":"^1.0.0"}]})
-    assert len(calls)==1
+        result=client.create(ORG,PROJECT,WORKSPACE,{"request_id":"resolve-2","discovery_id":DISCOVERY,"target":{"os":"linux","arch":"amd64"},"package_overrides":[{"ecosystem":"pypi","name":"FastAPI","constraint":">=0.100,<1"}]})
+        assert result["schema_version"]=="gvpr.environment-resolution/v1"
+    assert len(calls)==2
 
 
 def test_resolution_preserves_retry_after_for_active_lease():
