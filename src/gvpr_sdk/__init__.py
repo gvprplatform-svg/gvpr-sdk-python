@@ -4,7 +4,20 @@ from .environment_sync import EnvironmentSyncClient, EnvironmentSyncTokenProvide
 from .file_sync import FileSyncClient, FileSyncTokenProvider
 from .source_control import SourceControlClient, SourceControlTokenProvider
 from .environment_discovery import (EnvironmentDiscoveryClient, EnvironmentDiscoveryTokenProvider, EnvironmentDiscoverySnapshot, GoModuleReplacement, GoModuleExclusion)
-from .environment_resolution import (EnvironmentResolutionClient, EnvironmentResolutionResult, EnvironmentResolutionTokenProvider, GoExclusionDecision, GoReplacementDecision, GoResolutionMetadata, PackageSelection, GradleAppliedPlugin, GradlePluginRequest, GradlePluginManagement, GradleVersionCatalog, GradleModel)
+from .environment_resolution import (
+    EnvironmentResolutionClient,
+    EnvironmentResolutionResult,
+    EnvironmentResolutionTokenProvider,
+    GoExclusionDecision,
+    GoReplacementDecision,
+    GoResolutionMetadata,
+    PackageSelection,
+    GradleAppliedPlugin,
+    GradlePluginRequest,
+    GradlePluginManagement,
+    GradleVersionCatalog,
+    GradleModel,
+)
 from .environment_registry import EnvironmentRegistryClient, EnvironmentRegistryTokenProvider
 from .project_context import ProjectContextClient, ProjectContextTokenProvider
 from .client import GvprClient, TokenProvider
