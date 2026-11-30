@@ -312,15 +312,6 @@ class BuildClient:
                     str(artifact.get("filename", "")), str(artifact.get("artifact_id", "")),
                     str(artifact.get("sha256", "")), str(artifact.get("size_bytes", "")),
                 ))
-        for artifact in body["lockfile"].get("gradle_resolved_artifacts", []) or []:
-            if not isinstance(artifact, Mapping):
-                raise TypeError("Resolved Gradle artifact metadata is invalid.")
-            expected_gradle.add((
-                str(artifact.get("coordinate", "")), str(artifact.get("version", "")),
-                str(artifact.get("variant", "")), str(artifact.get("variant", "")),
-                str(artifact.get("filename", "")), str(artifact.get("artifact_id", "")),
-                str(artifact.get("sha256", "")), str(artifact.get("size_bytes", "")),
-            ))
         verified_gradle = result.get("verified_gradle_artifacts") if isinstance(result, dict) else None
         actual_gradle: set[tuple[str, ...]] = set()
         if isinstance(verified_gradle, list):
