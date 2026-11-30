@@ -153,6 +153,39 @@ class PackageLockPackage(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class GradleAppliedPlugin(TypedDict, total=False):
+    build_path: str
+    project: str
+    id: str
+    version: str
+    origin: str
+
+
+class GradlePluginRequest(TypedDict, total=False):
+    id: str
+    requested_version: str
+    target_version: str
+    target_group: str
+    target_name: str
+
+
+class GradlePluginManagement(TypedDict, total=False):
+    build_path: str
+    repositories: list[dict[str, str]]
+    included_plugin_builds: list[str]
+    resolution_strategy_configured: bool
+    plugin_requests: list[GradlePluginRequest]
+
+
+class GradleVersionCatalog(TypedDict, total=False):
+    build_path: str
+    name: str
+    versions: list[dict[str, Any]]
+    libraries: list[dict[str, Any]]
+    bundles: list[dict[str, Any]]
+    plugins: list[dict[str, Any]]
+
+
 class GradleModel(TypedDict, total=False):
     schema_version: str
     request_id: str
@@ -166,9 +199,9 @@ class GradleModel(TypedDict, total=False):
     status: str
     projects: list[dict[str, Any]]
     included_builds: list[dict[str, str]]
-    plugins: list[dict[str, Any]]
-    version_catalogs: list[dict[str, Any]]
-    plugin_management: list[dict[str, Any]]
+    plugins: list[GradleAppliedPlugin]
+    version_catalogs: list[GradleVersionCatalog]
+    plugin_management: list[GradlePluginManagement]
     diagnostics: list[dict[str, Any]]
 
 
