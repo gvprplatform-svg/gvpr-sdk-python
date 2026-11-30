@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import re
+import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import PurePosixPath
 from typing import Any, TypedDict
@@ -225,14 +226,46 @@ class EnvironmentDiscoveryClient:
         return self._request("GET", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries/{quote(discovery_id)}")
 
 
-    def get_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
-        if not _UUID.fullmatch(discovery_id):
-            raise TypeError("Discovery ID must be a UUID.")
+    def _gradle_evaluation(self, method: str, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
+        if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id, discovery_id)):
+            raise TypeError("Organization, project, workspace and discovery IDs must be UUIDs.")
         path = _scope_path(organization_id, project_id, workspace_id)
-        return self._request("GET", path + "/" + quote(discovery_id, safe="") + "/gradle-evaluation")
+        value = self._request(method, path + "/" + quote(discovery_id, safe="") + "/gradle-evaluation")
+        statuses = {"QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "DEAD"}
+        if (not isinstance(value, dict) or not _UUID.fullmatch(str(value.get("evaluation_id", "")))
+                or not _REQUEST_ID.fullmatch(str(value.get("request_id", "")))
+                or value.get("organization_id") != organization_id or value.get("project_id") != project_id
+                or value.get("workspace_id") != workspace_id or not _UUID.fullmatch(str(value.get("snapshot_id", "")))
+                or value.get("status") not in statuses or not isinstance(value.get("diagnostics"), list)):
+            raise GvprApiError("environment-discovery", 502, "invalid_gradle_evaluation",
+                               "Environment Discovery returned an invalid or cross-tenant Gradle evaluation.")
+        if value["status"] == "SUCCEEDED":
+            model = value.get("result")
+            if (not isinstance(model, dict) or model.get("schema_version") != "gvpr.gradle-model/v1"
+                    or model.get("request_id") != value["request_id"] or model.get("evaluation_id") != value["evaluation_id"]
+                    or model.get("organization_id") != organization_id or model.get("project_id") != project_id
+                    or model.get("workspace_id") != workspace_id or model.get("snapshot_id") != value["snapshot_id"]
+                    or model.get("status") != "complete"):
+                raise GvprApiError("environment-discovery", 502, "invalid_gradle_model",
+                                   "Successful Gradle evaluation omitted its complete identity-bound model.")
+        return value
+
+    def get_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
+        return self._gradle_evaluation("GET", organization_id, project_id, workspace_id, discovery_id)
 
     def cancel_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
-        if not _UUID.fullmatch(discovery_id):
-            raise TypeError("Discovery ID must be a UUID.")
-        path = _scope_path(organization_id, project_id, workspace_id)
-        return self._request("DELETE", path + "/" + quote(discovery_id, safe="") + "/gradle-evaluation")
+        return self._gradle_evaluation("DELETE", organization_id, project_id, workspace_id, discovery_id)
+
+    def wait_for_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str, *, timeout: float = 600.0, interval: float = 1.5) -> EnvironmentGradleEvaluation:
+        if timeout <= 0 or interval < 0.1 or interval > 30:
+            raise ValueError("Gradle evaluation polling bounds are invalid.")
+        deadline = time.monotonic() + timeout
+        while True:
+            current = self.get_gradle_evaluation(organization_id, project_id, workspace_id, discovery_id)
+            if current["status"] in {"SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED", "DEAD"}:
+                return current
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise GvprApiError("environment-discovery", 408, "gradle_evaluation_timeout",
+                                   "Gradle evaluation did not finish before the deadline.")
+            time.sleep(min(interval, remaining))
