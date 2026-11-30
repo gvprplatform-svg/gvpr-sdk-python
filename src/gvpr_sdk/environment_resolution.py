@@ -154,6 +154,102 @@ class PackageLockPackage(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class GradleVersionConstraint(TypedDict, total=False):
+    required: str
+    preferred: str
+    strict: str
+    rejected: list[str]
+    reject_all: bool
+
+
+class GradleDependencyConstraint(TypedDict, total=False):
+    group: str
+    name: str
+    configuration: str
+    version_constraint: GradleVersionConstraint
+
+
+class GradleDependencySubstitution(TypedDict, total=False):
+    configuration: str
+    from_group: str
+    from_name: str
+    from_build_path: str
+    from_project_path: str
+    to_group: str
+    to_name: str
+    to_version: str
+    to_build_path: str
+    to_project_path: str
+
+
+class GradleModelDependency(TypedDict, total=False):
+    group: str
+    name: str
+    version: str
+    configuration: str
+    scope: str
+    optional: bool
+    version_constraint: GradleVersionConstraint
+
+
+class GradleResolvedDependency(TypedDict, total=False):
+    configuration: str
+    requested: str
+    selected_kind: str
+    selected_group: str
+    selected_name: str
+    selected_version: str
+    build_path: str
+    project_path: str
+    variant: str
+    requested_attributes: dict[str, str]
+    variant_attributes: dict[str, str]
+    capabilities: list[str]
+    selection_reasons: list[str]
+
+
+class GradleModelArtifact(TypedDict, total=False):
+    build_path: str
+    project_path: str
+    configuration: str
+    group: str
+    name: str
+    version: str
+    variant: str
+    filename: str
+    sha256: str
+    size: int
+    provenance: str
+    variant_attributes: dict[str, str]
+
+
+class GradleModelProject(TypedDict, total=False):
+    build_path: str
+    path: str
+    name: str
+    directory: str
+    group: str
+    version: str
+    configurations: list[dict[str, Any]]
+    dependencies: list[GradleModelDependency]
+    resolved_dependencies: list[GradleResolvedDependency]
+    constraints: list[GradleDependencyConstraint]
+    substitutions: list[GradleDependencySubstitution]
+    artifacts: list[GradleModelArtifact]
+
+
+class GradleIncludedBuild(TypedDict, total=False):
+    build_path: str
+    root_dir: str
+
+
+class GradleModelDiagnostic(TypedDict, total=False):
+    code: str
+    severity: str
+    path: str
+    message: str
+
+
 class GradleAppliedPlugin(TypedDict, total=False):
     build_path: str
     project: str
@@ -216,12 +312,12 @@ class GradleModel(TypedDict, total=False):
     gradle_version: str
     java_version: str
     status: str
-    projects: list[dict[str, Any]]
-    included_builds: list[dict[str, str]]
+    projects: list[GradleModelProject]
+    included_builds: list[GradleIncludedBuild]
     plugins: list[GradleAppliedPlugin]
     version_catalogs: list[GradleVersionCatalog]
     plugin_management: list[GradlePluginManagement]
-    diagnostics: list[dict[str, Any]]
+    diagnostics: list[GradleModelDiagnostic]
 
 
 class PackageLockfile(TypedDict, total=False):
