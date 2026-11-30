@@ -105,3 +105,21 @@ def test_wait_for_gradle_evaluation_returns_only_identity_bound_complete_model()
         result=client.wait_for_gradle_evaluation(ORG,PROJECT,WORKSPACE,DISCOVERY,timeout=2,interval=0.1)
     assert result["status"]=="SUCCEEDED"
     assert len(calls)==2
+
+def test_discovery_sends_explicit_nested_gradle_root_and_rejects_traversal():
+    seen={}
+    def handler(request):
+        seen["body"]=json.loads(request.content)
+        return httpx.Response(201,json={"id":DISCOVERY,"request_id":"scan-gradle"})
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+        client.create(ORG,PROJECT,WORKSPACE,request_id="scan-gradle",
+                      files=[{"path":"apps/service/settings.gradle.kts","content":b'rootProject.name = "service"'}],
+                      workspace_snapshot_id="123e4567-e89b-12d3-a456-426614174004",
+                      gradle_root_dir="apps/service")
+    assert seen["body"]["gradle_root_dir"]=="apps/service"
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TypeError):
+            client.create(ORG,PROJECT,WORKSPACE,request_id="scan-gradle-bad",
+                          files=[{"path":"settings.gradle","content":b"rootProject.name = 'root'"}],
+                          gradle_root_dir="../outside")
+
