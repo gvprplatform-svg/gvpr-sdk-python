@@ -35,6 +35,98 @@ def _expected_registry_verification(lock: Mapping[str, Any]) -> tuple[bool, bool
     return not has_local, has_local
 
 
+def _gradle_materializations_match(lock: Mapping[str, Any], materializations: Any) -> bool:
+    packages = lock.get("packages", [])
+    if not isinstance(materializations, list) or not isinstance(packages, list):
+        return False
+    resolved_artifacts = lock.get("gradle_resolved_artifacts", []) or []
+    has_gradle = bool(resolved_artifacts) or any(
+        isinstance(package, Mapping) and package.get("gradle_artifacts")
+        for package in packages
+    )
+    if not has_gradle:
+        coordinates = {package.get("coordinate") for package in packages if isinstance(package, Mapping)}
+        seen = set()
+        for item in materializations:
+            if not isinstance(item, Mapping) or not isinstance(item.get("coordinate"), str):
+                return False
+            coordinate = item["coordinate"]
+            if coordinate not in coordinates or coordinate in seen:
+                return False
+            if not isinstance(item.get("files"), int) or item["files"] < 1 or not isinstance(item.get("bytes"), int) or item["bytes"] < 1:
+                return False
+            if not isinstance(item.get("workspace_prefix"), str) or not item["workspace_prefix"]:
+                return False
+            seen.add(coordinate)
+        return len(seen) == len(coordinates) == len(materializations)
+
+    expected: dict[str, dict[str, Any]] = {}
+    def key_of(coordinate: str, version: str) -> str:
+        return coordinate + "|" + version
+    for package in packages:
+        if not isinstance(package, Mapping):
+            return False
+        coordinate, version = package.get("coordinate"), package.get("version")
+        if not isinstance(coordinate, str) or not isinstance(version, str) or not version:
+            return False
+        entry = expected.setdefault(key_of(coordinate, version), {"variants": set(), "files": 0, "bytes": 0, "check_files": False, "opaque": False})
+        artifacts = package.get("gradle_artifacts") or []
+        if artifacts:
+            if not isinstance(artifacts, list):
+                return False
+            entry["check_files"] = True
+            for artifact in artifacts:
+                if not isinstance(artifact, Mapping):
+                    return False
+                entry["files"] += 1
+                entry["bytes"] += artifact.get("size_bytes", 0)
+            if package.get("gradle_variant"):
+                entry["variants"].add(package["gradle_variant"])
+        else:
+            entry["opaque"] = True
+    artifact_files: set[str] = set()
+    for artifact in resolved_artifacts:
+        if not isinstance(artifact, Mapping):
+            return False
+        coordinate, version, variant, filename = (artifact.get("coordinate"), artifact.get("version"), artifact.get("variant"), artifact.get("filename"))
+        if not all(isinstance(value, str) and value for value in (coordinate, version, variant, filename)):
+            return False
+        entry = expected.setdefault(key_of(coordinate, version), {"variants": set(), "files": 0, "bytes": 0, "check_files": True, "opaque": False})
+        entry["variants"].add(variant)
+        file_key = key_of(coordinate, version) + "|" + variant + "|" + filename
+        if file_key not in artifact_files:
+            artifact_files.add(file_key)
+            entry["files"] += 1
+            entry["bytes"] += artifact.get("size_bytes", 0)
+    for entry in expected.values():
+        if entry["opaque"]:
+            entry["check_files"] = False
+    if len(materializations) != len(expected):
+        return False
+    seen: set[str] = set()
+    for item in materializations:
+        if not isinstance(item, Mapping):
+            return False
+        coordinate, version = item.get("coordinate"), item.get("version")
+        if not isinstance(coordinate, str) or not isinstance(version, str) or not version:
+            return False
+        key = key_of(coordinate, version)
+        entry = expected.get(key)
+        if entry is None or key in seen:
+            return False
+        seen.add(key)
+        variants = item.get("gradle_variants") or []
+        if not isinstance(variants, list) or sorted(variants) != sorted(entry["variants"]):
+            return False
+        if not isinstance(item.get("files"), int) or item["files"] < 1 or not isinstance(item.get("bytes"), int) or item["bytes"] < 1:
+            return False
+        if not isinstance(item.get("workspace_prefix"), str) or not item["workspace_prefix"]:
+            return False
+        if entry["check_files"] and (item["files"] != entry["files"] or item["bytes"] != entry["bytes"]):
+            return False
+    return len(seen) == len(expected)
+
+
 def _validate_native_evidence(lock: Mapping[str, Any]) -> None:
     packages = lock.get("packages")
     decisions = lock.get("target_decisions")
@@ -269,7 +361,7 @@ class BuildClient:
         expected_registry, has_local = _expected_registry_verification(body["lockfile"])
         go_resolution = body["lockfile"].get("go_resolution")
         has_workspace = isinstance(go_resolution, Mapping) and isinstance(go_resolution.get("workspace"), Mapping)
-        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified_and_materialized" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "compatible" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or any(result.get(key) != body[key] for key in ("organization_id", "project_id", "workspace_id")) or not isinstance(result.get("materializations"), list) or len(result["materializations"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []) or ((has_workspace and (not isinstance(result.get("go_work_file_path"), str) or not isinstance(result.get("go_overlay_path"), str))) or (has_local and not has_workspace and not isinstance(result.get("go_mod_overlay_path"), str))):
+        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified_and_materialized" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "compatible" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or any(result.get(key) != body[key] for key in ("organization_id", "project_id", "workspace_id")) or not isinstance(result.get("materializations"), list) or not _gradle_materializations_match(body["lockfile"], result["materializations"]) or not isinstance(result.get("lockfile_path"), str) or not isinstance(result.get("manifest_path"), str) or not isinstance(result.get("install_order"), list) or len(result["install_order"]) != len(body["lockfile"]["packages"]) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []) or ((has_workspace and (not isinstance(result.get("go_work_file_path"), str) or not isinstance(result.get("go_overlay_path"), str))) or (has_local and not has_workspace and not isinstance(result.get("go_mod_overlay_path"), str))):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an incomplete materialization result.")
         return result
 
