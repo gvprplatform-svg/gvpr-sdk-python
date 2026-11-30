@@ -276,13 +276,39 @@ class GradlePluginManagement(TypedDict, total=False):
     plugin_requests: list[GradlePluginRequest]
 
 
+class GradleCatalogVersion(TypedDict, total=False):
+    alias: str
+    required: str
+    preferred: str
+    strict: str
+    rejected: list[str]
+    reject_all: bool
+
+
+class GradleCatalogLibrary(GradleCatalogVersion, total=False):
+    group: str
+    name: str
+
+
+class GradleCatalogBundle(TypedDict, total=False):
+    alias: str
+    libraries: list[str]
+
+
+class GradleCatalogPlugin(TypedDict, total=False):
+    alias: str
+    id: str
+    version: str
+    version_constraint: GradleVersionConstraint
+
+
 class GradleVersionCatalog(TypedDict, total=False):
     build_path: str
     name: str
-    versions: list[dict[str, Any]]
-    libraries: list[dict[str, Any]]
-    bundles: list[dict[str, Any]]
-    plugins: list[dict[str, Any]]
+    versions: list[GradleCatalogVersion]
+    libraries: list[GradleCatalogLibrary]
+    bundles: list[GradleCatalogBundle]
+    plugins: list[GradleCatalogPlugin]
 
 
 class GradleResolvedArtifact(TypedDict, total=False):
