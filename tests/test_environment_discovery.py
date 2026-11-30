@@ -69,3 +69,19 @@ def test_discovery_binds_pinned_vfs_snapshot_and_go_module_root():
     with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
         with pytest.raises(TypeError):
             client.create(ORG,PROJECT,WORKSPACE,request_id="scan-bad",files=[{"path":"go.mod","content":b"module example.com/app\\n"}],go_module_root="../escape")
+
+
+def test_gradle_evaluation_status_and_cancellation_are_tenant_scoped():
+    seen=[]
+    evaluation={"evaluation_id":"123e4567-e89b-12d3-a456-426614174005","request_id":"scan-1","organization_id":ORG,"project_id":PROJECT,"workspace_id":WORKSPACE,"snapshot_id":"123e4567-e89b-12d3-a456-426614174006","status":"RUNNING","diagnostics":[]}
+    def handler(request):
+        seen.append(request)
+        value={**evaluation,"status":"CANCELLED" if request.method=="DELETE" else "RUNNING"}
+        return httpx.Response(200,json=value)
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+        current=client.get_gradle_evaluation(ORG,PROJECT,WORKSPACE,DISCOVERY)
+        cancelled=client.cancel_gradle_evaluation(ORG,PROJECT,WORKSPACE,DISCOVERY)
+    assert current["status"]=="RUNNING"
+    assert cancelled["status"]=="CANCELLED"
+    assert [request.method for request in seen]==["GET","DELETE"]
+    assert all(request.url.path.endswith("/"+DISCOVERY+"/gradle-evaluation") for request in seen)
