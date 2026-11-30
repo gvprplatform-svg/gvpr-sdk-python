@@ -324,3 +324,44 @@ def test_build_client_binds_verified_gradle_artifacts_to_version_variant_and_dig
                      transport=httpx.MockTransport(lambda _: httpx.Response(200, json=mismatched))) as client:
         with pytest.raises(GvprApiError):
             client.validate_lock({"lockfile": gradle_lock, "target": TARGET})
+
+def test_build_client_requires_complete_gradle_variant_materialization():
+    coordinate = "maven/xn5zgoltfpbqw24dmmu_core"
+    gradle_lock = {
+        **LOCK,
+        "packages": [{
+            **LOCK["packages"][0], "coordinate": coordinate, "version": "1.2.3",
+            "version_scheme": "maven", "gradle_variant": "runtimeElements",
+            "gradle_artifacts": [
+                {"variant": "runtimeElements", "filename": "core-1.2.3.jar", "artifact_id": "66666666-6666-4666-8666-666666666666", "sha256": "c" * 64, "size_bytes": 4},
+                {"variant": "runtimeElements", "filename": "core-1.2.3.pom", "artifact_id": "77777777-7777-4777-8777-777777777777", "sha256": "d" * 64, "size_bytes": 2},
+            ],
+        }],
+        "install_order": [coordinate],
+    }
+    scope = {
+        "organization_id": "11111111-1111-4111-8111-111111111111",
+        "project_id": "22222222-2222-4222-8222-222222222222",
+        "workspace_id": "33333333-3333-4333-8333-333333333333",
+    }
+    response = {
+        "status": "lock_and_artifacts_verified_and_materialized",
+        "registry_verified": True,
+        "target_compatibility": "compatible",
+        "lockfile_sha256": LOCK["lockfile_sha256"],
+        **scope,
+        "materializations": [{
+            "coordinate": coordinate, "version": "1.2.3", "gradle_variants": ["runtimeElements"],
+            "files": 2, "bytes": 6, "workspace_prefix": ".gvpr/packages/core/1.2.3",
+        }],
+        "lockfile_path": ".gvpr/locks/a.json", "manifest_path": ".gvpr/materializations/a.json",
+        "install_order": [coordinate],
+    }
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda _: httpx.Response(200, json=response))) as client:
+        assert client.materialize_lock({"lockfile": gradle_lock, "target": TARGET, **scope})["materializations"][0]["files"] == 2
+    incomplete = {**response, "materializations": [{**response["materializations"][0], "files": 1}]}
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda _: httpx.Response(200, json=incomplete))) as client:
+        with pytest.raises(GvprApiError):
+            client.materialize_lock({"lockfile": gradle_lock, "target": TARGET, **scope})
