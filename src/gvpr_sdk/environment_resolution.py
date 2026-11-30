@@ -213,6 +213,7 @@ class GradleResolvedDependency(TypedDict, total=False):
     build_path: str
     project_path: str
     selection_reason: str
+    variant_name: str
     is_constraint: bool
     requested_attributes: dict[str, str]
     variant_attributes: dict[str, str]
