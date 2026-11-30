@@ -205,7 +205,39 @@ class BuildClient:
         except ValueError as exc:
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed JSON.") from exc
         expected_registry, _ = _expected_registry_verification(body["lockfile"])
-        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "compatible" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("verified_artifacts"), list) or len(result["verified_artifacts"]) != len(body["lockfile"]["packages"]) or not isinstance(result.get("install_order"), list) or result["install_order"] != body["lockfile"].get("install_order", []) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []):
+        expected_gradle: set[tuple[str, ...]] = set()
+        for package in body["lockfile"]["packages"]:
+            for artifact in package.get("gradle_artifacts", []) or []:
+                if not isinstance(artifact, Mapping):
+                    raise TypeError("Gradle lock artifact metadata is invalid.")
+                expected_gradle.add((
+                    str(package.get("coordinate", "")), str(package.get("version", "")),
+                    str(package.get("gradle_variant", "")), str(artifact.get("variant") or package.get("gradle_variant", "")),
+                    str(artifact.get("filename", "")), str(artifact.get("artifact_id", "")),
+                    str(artifact.get("sha256", "")), str(artifact.get("size_bytes", "")),
+                ))
+        for artifact in body["lockfile"].get("gradle_resolved_artifacts", []) or []:
+            if not isinstance(artifact, Mapping):
+                raise TypeError("Resolved Gradle artifact metadata is invalid.")
+            expected_gradle.add((
+                str(artifact.get("coordinate", "")), str(artifact.get("version", "")),
+                str(artifact.get("variant", "")), str(artifact.get("variant", "")),
+                str(artifact.get("filename", "")), str(artifact.get("artifact_id", "")),
+                str(artifact.get("sha256", "")), str(artifact.get("size_bytes", "")),
+            ))
+        verified_gradle = result.get("verified_gradle_artifacts") if isinstance(result, dict) else None
+        actual_gradle: set[tuple[str, ...]] = set()
+        if isinstance(verified_gradle, list):
+            for artifact in verified_gradle:
+                if not isinstance(artifact, Mapping):
+                    raise GvprApiError("build", 502, "invalid_response", "Build Service returned malformed Gradle artifact evidence.")
+                actual_gradle.add((
+                    str(artifact.get("coordinate", "")), str(artifact.get("version", "")),
+                    str(artifact.get("variant", "")), str(artifact.get("variant", "")),
+                    str(artifact.get("filename", "")), str(artifact.get("artifact_id", "")),
+                    str(artifact.get("sha256", "")), str(artifact.get("size_bytes", "")),
+                ))
+        if not isinstance(result, dict) or result.get("status") != "lock_and_artifacts_verified" or result.get("registry_verified") is not expected_registry or result.get("target_compatibility") != "compatible" or result.get("lockfile_sha256") != body["lockfile"]["lockfile_sha256"] or not isinstance(result.get("verified_artifacts"), list) or len(result["verified_artifacts"]) != len(body["lockfile"]["packages"]) or not isinstance(verified_gradle, list) or len(verified_gradle) != len(expected_gradle) or actual_gradle != expected_gradle or not isinstance(result.get("install_order"), list) or result["install_order"] != body["lockfile"].get("install_order", []) or result.get("build_install_order", []) != body["lockfile"].get("build_install_order", []):
             raise GvprApiError("build", 502, "invalid_response", "Build Service returned an invalid validation result.")
         return result
 
