@@ -153,6 +153,25 @@ class PackageLockPackage(TypedDict, total=False):
     local_source: LocalSourceProvenance
 
 
+class GradleModel(TypedDict, total=False):
+    schema_version: str
+    request_id: str
+    evaluation_id: str
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    snapshot_id: str
+    gradle_version: str
+    java_version: str
+    status: str
+    projects: list[dict[str, Any]]
+    included_builds: list[dict[str, str]]
+    plugins: list[dict[str, Any]]
+    version_catalogs: list[dict[str, Any]]
+    plugin_management: list[dict[str, Any]]
+    diagnostics: list[dict[str, Any]]
+
+
 class PackageLockfile(TypedDict, total=False):
     schema_version: str
     lockfile_sha256: str
@@ -163,6 +182,7 @@ class PackageLockfile(TypedDict, total=False):
     go_resolution: GoResolutionMetadata
     target: dict[str, Any]
     target_decisions: list[PackageTargetDecision]
+    gradle_model: GradleModel
 
 
 class EnvironmentResolutionResult(TypedDict, total=False):
@@ -172,6 +192,7 @@ class EnvironmentResolutionResult(TypedDict, total=False):
     packages: list[PackageSelection]
     go_resolution: GoResolutionMetadata
     package_lock: PackageLockfile
+    gradle_model: GradleModel
     target: dict[str, Any]
     runtime_selections: list[dict[str, Any]]
     build_install_order: list[str]
