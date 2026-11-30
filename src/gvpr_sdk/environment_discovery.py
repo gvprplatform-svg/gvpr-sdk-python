@@ -60,6 +60,20 @@ class EnvironmentDiscoveryResult(TypedDict, total=False):
     diagnostics: list[dict[str, Any]]
 
 
+class EnvironmentGradleEvaluation(TypedDict, total=False):
+    evaluation_id: str
+    request_id: str
+    organization_id: str
+    project_id: str
+    workspace_id: str
+    snapshot_id: str
+    status: str
+    diagnostics: list[dict[str, Any]]
+    result: dict[str, Any]
+    created_at: str
+    updated_at: str
+
+
 class EnvironmentDiscoverySnapshot(TypedDict, total=False):
     schema_version: str
     id: str
@@ -72,6 +86,7 @@ class EnvironmentDiscoverySnapshot(TypedDict, total=False):
     input_sha256: str
     result: EnvironmentDiscoveryResult
     created_at: str
+    gradle_evaluation: EnvironmentGradleEvaluation
 
 
 
@@ -130,8 +145,8 @@ class EnvironmentDiscoveryClient:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    def _request(self, method: str, path: str, body: Mapping[str, Any] | None = None) -> Any:
-        token = self._token_provider(_AUDIENCE, ("environment:discover", "workspace:read", "authorization:check"))
+    def _request(self, method: str, path: str, body: Mapping[str, Any] | None = None, *, scopes: Sequence[str] = ("environment:discover", "workspace:read", "authorization:check")) -> Any:
+        token = self._token_provider(_AUDIENCE, scopes)
         if not isinstance(token, str) or not token or token.strip() != token:
             raise TypeError("Token provider returned an invalid Environment Discovery token.")
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Cache-Control": "no-store"}
@@ -208,3 +223,16 @@ class EnvironmentDiscoveryClient:
         if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id, discovery_id)):
             raise TypeError("Organization, project, workspace and discovery IDs must be UUIDs.")
         return self._request("GET", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries/{quote(discovery_id)}")
+
+
+    def get_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
+        if not _UUID.fullmatch(discovery_id):
+            raise TypeError("Discovery ID must be a UUID.")
+        path = _scope_path(organization_id, project_id, workspace_id)
+        return self._request("GET", path + "/" + quote(discovery_id, safe="") + "/gradle-evaluation")
+
+    def cancel_gradle_evaluation(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentGradleEvaluation:
+        if not _UUID.fullmatch(discovery_id):
+            raise TypeError("Discovery ID must be a UUID.")
+        path = _scope_path(organization_id, project_id, workspace_id)
+        return self._request("DELETE", path + "/" + quote(discovery_id, safe="") + "/gradle-evaluation")
