@@ -337,6 +337,7 @@ class GradleResolvedArtifact(TypedDict, total=False):
     sha256: str
     size_bytes: int
     variant_attributes: dict[str, str]
+    capabilities: list[GradleCapability]
 
 
 class GradleModel(TypedDict, total=False):
