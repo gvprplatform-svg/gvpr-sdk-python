@@ -85,3 +85,23 @@ def test_gradle_evaluation_status_and_cancellation_are_tenant_scoped():
     assert cancelled["status"]=="CANCELLED"
     assert [request.method for request in seen]==["GET","DELETE"]
     assert all(request.url.path.endswith("/"+DISCOVERY+"/gradle-evaluation") for request in seen)
+
+def test_wait_for_gradle_evaluation_returns_only_identity_bound_complete_model():
+    calls=[]
+    evaluation={"evaluation_id":"123e4567-e89b-12d3-a456-426614174005","request_id":"scan-1",
+                "organization_id":ORG,"project_id":PROJECT,"workspace_id":WORKSPACE,
+                "snapshot_id":"123e4567-e89b-12d3-a456-426614174006","diagnostics":[]}
+    def handler(request):
+        calls.append(request)
+        if len(calls)==1:
+            return httpx.Response(200,json={**evaluation,"status":"RUNNING"})
+        model={"schema_version":"gvpr.gradle-model/v1","request_id":"scan-1",
+               "evaluation_id":evaluation["evaluation_id"],"organization_id":ORG,"project_id":PROJECT,
+               "workspace_id":WORKSPACE,"snapshot_id":evaluation["snapshot_id"],"status":"complete"}
+        return httpx.Response(200,json={**evaluation,"status":"SUCCEEDED","result":model})
+    with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",
+                                    token_provider=lambda *_:"token",
+                                    transport=httpx.MockTransport(handler)) as client:
+        result=client.wait_for_gradle_evaluation(ORG,PROJECT,WORKSPACE,DISCOVERY,timeout=2,interval=0.1)
+    assert result["status"]=="SUCCEEDED"
+    assert len(calls)==2
