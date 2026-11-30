@@ -12,6 +12,15 @@ from .environment_resolution import (
     GoReplacementDecision,
     GoResolutionMetadata,
     PackageSelection,
+    GradleVersionConstraint,
+    GradleDependencyConstraint,
+    GradleDependencySubstitution,
+    GradleModelDependency,
+    GradleResolvedDependency,
+    GradleModelArtifact,
+    GradleModelProject,
+    GradleIncludedBuild,
+    GradleModelDiagnostic,
     GradleAppliedPlugin,
     GradlePluginRequest,
     GradlePluginManagement,
@@ -25,6 +34,6 @@ from .errors import GvprApiError
 from .types import (CancelResult, ExecutionAttachResponse, FileEntry, FileList, ReadFileResult,
                     SnapshotDetail, SnapshotList, SnapshotRestoreResult, TenantScope, WorkspaceSnapshot)
 
-__all__ = ["BuildClient", "BuildTokenProvider", "BuildTarget", "BuildLock", "BuildLockPackage", "BuildLockDependency", "BuildLockLocalSource", "BuildTargetDecision", "NativeBinarySelection", "PackageVersionScheme", "EnvironmentSyncClient", "EnvironmentSyncTokenProvider", "GvprClient", "TokenProvider", "ProjectContextClient", "FileSyncClient", "FileSyncTokenProvider", "ProjectContextTokenProvider", "SourceControlClient", "SourceControlTokenProvider", "EnvironmentDiscoveryClient", "EnvironmentDiscoveryTokenProvider", "EnvironmentDiscoverySnapshot", "GoModuleReplacement", "GoModuleExclusion", "EnvironmentResolutionClient", "EnvironmentResolutionResult", "EnvironmentResolutionTokenProvider", "GoReplacementDecision", "GoExclusionDecision", "GoResolutionMetadata", "PackageSelection", "GradleAppliedPlugin", "GradlePluginRequest", "GradlePluginManagement", "GradleVersionCatalog", "GradleModel", "EnvironmentRegistryClient", "EnvironmentRegistryTokenProvider", "GvprApiError", "TenantScope", "FileEntry", "FileList",
+__all__ = ["BuildClient", "BuildTokenProvider", "BuildTarget", "BuildLock", "BuildLockPackage", "BuildLockDependency", "BuildLockLocalSource", "BuildTargetDecision", "NativeBinarySelection", "PackageVersionScheme", "EnvironmentSyncClient", "EnvironmentSyncTokenProvider", "GvprClient", "TokenProvider", "ProjectContextClient", "FileSyncClient", "FileSyncTokenProvider", "ProjectContextTokenProvider", "SourceControlClient", "SourceControlTokenProvider", "EnvironmentDiscoveryClient", "EnvironmentDiscoveryTokenProvider", "EnvironmentDiscoverySnapshot", "GoModuleReplacement", "GoModuleExclusion", "EnvironmentResolutionClient", "EnvironmentResolutionResult", "EnvironmentResolutionTokenProvider", "GoReplacementDecision", "GoExclusionDecision", "GoResolutionMetadata", "PackageSelection", "GradleVersionConstraint", "GradleDependencyConstraint", "GradleDependencySubstitution", "GradleModelDependency", "GradleResolvedDependency", "GradleModelArtifact", "GradleModelProject", "GradleIncludedBuild", "GradleModelDiagnostic", "GradleAppliedPlugin", "GradlePluginRequest", "GradlePluginManagement", "GradleVersionCatalog", "GradleModel", "EnvironmentRegistryClient", "EnvironmentRegistryTokenProvider", "GvprApiError", "TenantScope", "FileEntry", "FileList",
            "ReadFileResult", "WorkspaceSnapshot", "SnapshotList", "SnapshotDetail",
            "SnapshotRestoreResult", "ExecutionAttachResponse", "CancelResult"]
