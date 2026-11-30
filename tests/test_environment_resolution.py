@@ -15,6 +15,7 @@ from gvpr_sdk import (
     GradleModelProject,
     GradleModelArtifact,
     GradleResolvedDependency,
+    GradleResolvedArtifact,
     GradleCapability,
     GradleDependencyConstraint,
     GradleDependencySubstitution,
@@ -169,3 +170,5 @@ def test_gradle_model_metadata_types_are_public():
     assert model["plugins"][0]["id"] == "org.example.plugin"
     assert model["plugin_management"][0]["plugin_requests"][0]["target_version"] == "2.0"
     assert model["projects"][0]["artifacts"][0]["file_name"] == "lib-1.0.jar"
+    resolved_artifact: GradleResolvedArtifact = {"build_path": ":", "project_path": ":app", "configuration": "runtimeClasspath", "coordinate": "maven/xn5zgoltfpbqw24dmmu_core", "group": "org.example", "name": "lib", "version": "1.0", "variant": "runtimeElements", "filename": "lib-1.0.jar", "package_id": "11111111-1111-4111-8111-111111111111", "version_id": "22222222-2222-4222-8222-222222222222", "artifact_id": "33333333-3333-4333-8333-333333333333", "sha256": "a" * 64, "size_bytes": 123, "variant_attributes": {}, "capabilities": [GradleCapability(group="org.example", name="lib", version="1.0")]}
+    assert resolved_artifact["capabilities"][0]["name"] == "lib"
