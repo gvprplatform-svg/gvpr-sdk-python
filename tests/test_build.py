@@ -284,7 +284,7 @@ def test_build_client_rejects_native_file_evidence_not_bound_to_package_artifact
     assert calls == []
 
 def test_build_client_binds_verified_gradle_artifacts_to_version_variant_and_digest():
-    coordinate = "maven/xorsw4z2"
+    coordinate = "maven/xn5zgoltfpbqw24dmmu_core"
     gradle_package = {
         **LOCK["packages"][0],
         "coordinate": coordinate,
