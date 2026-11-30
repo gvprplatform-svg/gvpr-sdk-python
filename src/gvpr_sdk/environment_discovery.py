@@ -182,7 +182,8 @@ class EnvironmentDiscoveryClient:
                source_revision: str = "",
                runtime_observations: Sequence[Mapping[str, str]] = (),
                workspace_snapshot_id: str | None = None,
-               go_module_root: str = ".") -> EnvironmentDiscoverySnapshot:
+               go_module_root: str = ".",
+               gradle_root_dir: str | None = None) -> EnvironmentDiscoverySnapshot:
         if not all(_UUID.fullmatch(value) for value in (organization_id, project_id, workspace_id)):
             raise TypeError("Organization, project and workspace IDs must be UUIDs.")
         if not isinstance(request_id, str) or not _REQUEST_ID.fullmatch(request_id):
@@ -196,6 +197,12 @@ class EnvironmentDiscoveryClient:
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in go_module_root)
                 or go_module_root != "." and any(part in {"", ".", ".."} for part in go_module_root.split("/"))):
             raise TypeError("Go module root must be a safe workspace-relative path.")
+        if gradle_root_dir is not None and (
+                not isinstance(gradle_root_dir, str) or not gradle_root_dir or len(gradle_root_dir.encode("utf-8")) > 1024
+                or gradle_root_dir.startswith("/") or "\\" in gradle_root_dir or ":" in gradle_root_dir
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in gradle_root_dir)
+                or gradle_root_dir != "." and any(part in {"", ".", ".."} for part in gradle_root_dir.split("/"))):
+            raise TypeError("Gradle root directory must be a safe workspace-relative path.")
         if not 1 <= len(files) <= 4096 or len(runtime_observations) > 64:
             raise TypeError("Discovery file or runtime observation count is outside limits.")
         encoded_files: list[dict[str, str]] = []
@@ -218,6 +225,8 @@ class EnvironmentDiscoveryClient:
                 "files": encoded_files, "runtime_observations": list(runtime_observations), "go_module_root": go_module_root}
         if workspace_snapshot_id is not None:
             body["workspace_snapshot_id"] = workspace_snapshot_id
+        if gradle_root_dir is not None:
+            body["gradle_root_dir"] = gradle_root_dir
         return self._request("POST", f"/v1/organizations/{quote(organization_id)}/projects/{quote(project_id)}/workspaces/{quote(workspace_id)}/discoveries", body)
 
     def get(self, organization_id: str, project_id: str, workspace_id: str, discovery_id: str) -> EnvironmentDiscoverySnapshot:
