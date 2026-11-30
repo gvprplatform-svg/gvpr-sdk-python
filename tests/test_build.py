@@ -282,3 +282,45 @@ def test_build_client_rejects_native_file_evidence_not_bound_to_package_artifact
         with pytest.raises(TypeError):
             client.validate_lock({"lockfile": invalid, "target": TARGET})
     assert calls == []
+
+def test_build_client_binds_verified_gradle_artifacts_to_version_variant_and_digest():
+    coordinate = "maven/xorsw4z2"
+    gradle_package = {
+        **LOCK["packages"][0],
+        "coordinate": coordinate,
+        "version": "1.2.3",
+        "version_scheme": "maven",
+        "gradle_variant": "runtimeElements",
+        "gradle_artifacts": [{
+            "variant": "runtimeElements",
+            "filename": "core-1.2.3.jar",
+            "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "sha256": "c" * 64,
+            "size_bytes": 128,
+        }],
+    }
+    gradle_lock = {**LOCK, "packages": [gradle_package], "install_order": [coordinate]}
+    response = {
+        "status": "lock_and_artifacts_verified",
+        "registry_verified": True,
+        "target_compatibility": "compatible",
+        "lockfile_sha256": LOCK["lockfile_sha256"],
+        "verified_artifacts": [{"coordinate": coordinate, "artifact_id": gradle_package["artifact_id"],
+                                "sha256": gradle_package["sha256"], "size_bytes": 32,
+                                "content_type": "application/octet-stream"}],
+        "verified_gradle_artifacts": [{
+            "coordinate": coordinate, "version": "1.2.3", "variant": "runtimeElements",
+            "filename": "core-1.2.3.jar", "artifact_id": "66666666-6666-4666-8666-666666666666",
+            "sha256": "c" * 64, "size_bytes": 128,
+        }],
+        "install_order": [coordinate],
+    }
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda _: httpx.Response(200, json=response))) as client:
+        assert client.validate_lock({"lockfile": gradle_lock, "target": TARGET})["verified_gradle_artifacts"] == response["verified_gradle_artifacts"]
+
+    mismatched = {**response, "verified_gradle_artifacts": [{**response["verified_gradle_artifacts"][0], "variant": "apiElements"}]}
+    with BuildClient(build_url="https://build.example.test", token_provider=lambda *_: "token",
+                     transport=httpx.MockTransport(lambda _: httpx.Response(200, json=mismatched))) as client:
+        with pytest.raises(GvprApiError):
+            client.validate_lock({"lockfile": gradle_lock, "target": TARGET})
