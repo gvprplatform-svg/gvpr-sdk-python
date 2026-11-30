@@ -15,6 +15,7 @@ from gvpr_sdk import (
     GradleModelProject,
     GradleModelArtifact,
     GradleResolvedDependency,
+    GradleCapability,
     GradleDependencyConstraint,
     GradleDependencySubstitution,
     GradleCatalogVersion,
@@ -160,7 +161,7 @@ def test_gradle_model_metadata_types_are_public():
     catalog_version: GradleCatalogVersion = {"alias": "kotlin", "required": "2.0", "preferred": "", "strict": "", "rejected": [], "reject_all": False}
     catalog: GradleVersionCatalog = {"build_path": ":", "name": "libs", "versions": [catalog_version], "libraries": [], "bundles": [], "plugins": []}
     artifact: GradleModelArtifact = {"configuration": "runtimeClasspath", "group": "org.example", "name": "lib", "version": "1.0", "build_path": ":", "project_path": ":app", "file_name": "lib-1.0.jar", "size": 123, "sha256": "a" * 64, "provenance": "gradle-tooling-api-cache", "variant_attributes": {}}
-    resolved: GradleResolvedDependency = {"configuration": "runtimeClasspath", "requested": "org.example:lib:1.0", "selected_kind": "module", "group": "org.example", "name": "lib", "version": "1.0", "build_path": ":", "project_path": "", "selection_reason": "requested", "is_constraint": False, "requested_attributes": {}, "variant_attributes": {}}
+    resolved: GradleResolvedDependency = {"configuration": "runtimeClasspath", "requested": "org.example:lib:1.0", "selected_kind": "module", "group": "org.example", "name": "lib", "version": "1.0", "build_path": ":", "project_path": "", "selection_reason": "requested", "is_constraint": False, "requested_attributes": {}, "variant_attributes": {}, "capabilities": [GradleCapability(group="org.example", name="library", version="1.0")]}
     dependency_constraint: GradleDependencyConstraint = {"group": "org.example", "name": "lib", "configuration": "runtimeClasspath", "version_constraint": {"required": "1.0", "preferred": "", "strict": "", "rejected": [], "reject_all": False}}
     substitution: GradleDependencySubstitution = {"configuration": "runtimeClasspath", "from_group": "org.legacy", "from_name": "lib", "to_group": "org.example", "to_name": "lib", "to_version": "1.0"}
     project: GradleModelProject = {"build_path": ":", "path": ":app", "directory": "app", "group": "org.example", "name": "app", "version": "1.0", "dependencies": [], "resolved_dependencies": [resolved], "artifacts": [artifact], "constraints": [dependency_constraint], "substitutions": [substitution]}
