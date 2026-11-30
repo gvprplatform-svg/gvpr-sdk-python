@@ -122,4 +122,10 @@ def test_discovery_sends_explicit_nested_gradle_root_and_rejects_traversal():
             client.create(ORG,PROJECT,WORKSPACE,request_id="scan-gradle-bad",
                           files=[{"path":"settings.gradle","content":b"rootProject.name = 'root'"}],
                           gradle_root_dir="../outside")
+    for invalid_root in ("é" * 600, "apps/.GIT/build"):
+        with EnvironmentDiscoveryClient(discovery_url="https://discovery.example.test",token_provider=lambda *_:"token",transport=httpx.MockTransport(handler)) as client:
+            with pytest.raises(TypeError):
+                client.create(ORG,PROJECT,WORKSPACE,request_id="scan-gradle-invalid",
+                              files=[{"path":"settings.gradle","content":b"rootProject.name = 'root'"}],
+                              gradle_root_dir=invalid_root)
 
