@@ -80,11 +80,14 @@ def _gradle_materializations_match(lock: Mapping[str, Any], materializations: An
                 if not isinstance(artifact, Mapping):
                     return False
                 variant = artifact.get("variant") or package.get("gradle_variant", "")
-                file_key = key_of(coordinate, version) + "|" + str(variant) + "|" + str(artifact.get("filename", ""))
+                filename, size_bytes = artifact.get("filename"), artifact.get("size_bytes")
+                if not isinstance(variant, str) or not variant or not isinstance(filename, str) or not filename or not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes < 1:
+                    return False
+                file_key = key_of(coordinate, version) + "|" + variant + "|" + filename
                 if file_key not in artifact_files:
                     artifact_files.add(file_key)
                     entry["files"] += 1
-                    entry["bytes"] += artifact.get("size_bytes", 0)
+                    entry["bytes"] += size_bytes
             if package.get("gradle_variant"):
                 entry["variants"].add(package["gradle_variant"])
         else:
@@ -96,12 +99,15 @@ def _gradle_materializations_match(lock: Mapping[str, Any], materializations: An
         if not all(isinstance(value, str) and value for value in (coordinate, version, variant, filename)):
             return False
         entry = expected.setdefault(key_of(coordinate, version), {"variants": set(), "files": 0, "bytes": 0, "check_files": True, "opaque": False})
+        size_bytes = artifact.get("size_bytes")
+        if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes < 1:
+            return False
         entry["variants"].add(variant)
         file_key = key_of(coordinate, version) + "|" + variant + "|" + filename
         if file_key not in artifact_files:
             artifact_files.add(file_key)
             entry["files"] += 1
-            entry["bytes"] += artifact.get("size_bytes", 0)
+            entry["bytes"] += size_bytes
     for entry in expected.values():
         if entry["opaque"]:
             entry["check_files"] = False
