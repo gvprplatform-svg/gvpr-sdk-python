@@ -4,7 +4,15 @@ import json
 import httpx
 import pytest
 
-from gvpr_sdk import EnvironmentResolutionClient, GvprApiError, GradleAppliedPlugin, GradlePluginRequest, GradlePluginManagement, GradleVersionCatalog, GradleModel
+from gvpr_sdk import (
+    EnvironmentResolutionClient,
+    GvprApiError,
+    GradleAppliedPlugin,
+    GradlePluginRequest,
+    GradlePluginManagement,
+    GradleVersionCatalog,
+    GradleModel,
+)
 
 ORG="123e4567-e89b-12d3-a456-426614174000"
 PROJECT="123e4567-e89b-12d3-a456-426614174001"
