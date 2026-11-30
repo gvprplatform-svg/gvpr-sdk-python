@@ -12,6 +12,12 @@ from gvpr_sdk import (
     GradlePluginManagement,
     GradleVersionCatalog,
     GradleModel,
+    GradleModelProject,
+    GradleModelArtifact,
+    GradleResolvedDependency,
+    GradleDependencyConstraint,
+    GradleDependencySubstitution,
+    GradleCatalogVersion,
 )
 
 ORG="123e4567-e89b-12d3-a456-426614174000"
@@ -152,6 +158,12 @@ def test_gradle_model_metadata_types_are_public():
     request: GradlePluginRequest = {"id": "org.example.plugin", "requested_version": "1.0", "target_version": "2.0", "target_group": "org.example", "target_name": "plugin-impl"}
     management: GradlePluginManagement = {"build_path": ":", "repositories": [], "included_plugin_builds": [], "resolution_strategy_configured": True, "plugin_requests": [request]}
     catalog: GradleVersionCatalog = {"build_path": ":", "name": "libs", "versions": [], "libraries": [], "bundles": [], "plugins": []}
-    model: GradleModel = {"schema_version": "gvpr.gradle-model/v1", "plugins": [plugin], "version_catalogs": [catalog], "plugin_management": [management]}
+    artifact: GradleModelArtifact = {"configuration": "runtimeClasspath", "group": "org.example", "name": "lib", "version": "1.0", "build_path": ":", "project_path": ":app", "file_name": "lib-1.0.jar", "size": 123, "sha256": "a" * 64, "provenance": "gradle-tooling-api-cache", "variant_attributes": {}}
+    resolved: GradleResolvedDependency = {"configuration": "runtimeClasspath", "requested": "org.example:lib:1.0", "selected_kind": "module", "group": "org.example", "name": "lib", "version": "1.0", "build_path": ":", "project_path": "", "selection_reason": "requested", "is_constraint": False, "requested_attributes": {}, "variant_attributes": {}}
+    dependency_constraint: GradleDependencyConstraint = {"group": "org.example", "name": "lib", "configuration": "runtimeClasspath", "version_constraint": {"required": "1.0", "preferred": "", "strict": "", "rejected": [], "reject_all": False}}
+    substitution: GradleDependencySubstitution = {"configuration": "runtimeClasspath", "from_group": "org.legacy", "from_name": "lib", "to_group": "org.example", "to_name": "lib", "to_version": "1.0"}
+    project: GradleModelProject = {"build_path": ":", "path": ":app", "directory": "app", "group": "org.example", "name": "app", "version": "1.0", "dependencies": [], "resolved_dependencies": [resolved], "artifacts": [artifact], "constraints": [dependency_constraint], "substitutions": [substitution]}
+    model: GradleModel = {"schema_version": "gvpr.gradle-model/v1", "plugins": [plugin], "version_catalogs": [catalog], "plugin_management": [management], "projects": [project]}
     assert model["plugins"][0]["id"] == "org.example.plugin"
     assert model["plugin_management"][0]["plugin_requests"][0]["target_version"] == "2.0"
+    assert model["projects"][0]["artifacts"][0]["file_name"] == "lib-1.0.jar"
