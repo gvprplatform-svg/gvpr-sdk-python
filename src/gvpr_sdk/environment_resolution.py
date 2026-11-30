@@ -231,7 +231,9 @@ class GradleModelArtifact(TypedDict, total=False):
     size: int
     sha256: str
     provenance: str
+    variant_name: str
     variant_attributes: dict[str, str]
+    capabilities: list[GradleCapability]
 
 
 class GradleModelProject(TypedDict, total=False):
