@@ -183,42 +183,45 @@ class GradleDependencySubstitution(TypedDict, total=False):
 
 
 class GradleModelDependency(TypedDict, total=False):
+    kind: str
+    configuration: str
     group: str
     name: str
     version: str
-    configuration: str
-    scope: str
-    optional: bool
+    target_build_path: str
+    target_project: str
     version_constraint: GradleVersionConstraint
+    platform: bool
+    enforced_platform: bool
+    changing: bool
+    transitive: bool
 
 
 class GradleResolvedDependency(TypedDict, total=False):
     configuration: str
     requested: str
     selected_kind: str
-    selected_group: str
-    selected_name: str
-    selected_version: str
+    group: str
+    name: str
+    version: str
     build_path: str
     project_path: str
-    variant: str
+    selection_reason: str
+    is_constraint: bool
     requested_attributes: dict[str, str]
     variant_attributes: dict[str, str]
-    capabilities: list[str]
-    selection_reasons: list[str]
 
 
 class GradleModelArtifact(TypedDict, total=False):
-    build_path: str
-    project_path: str
     configuration: str
     group: str
     name: str
     version: str
-    variant: str
-    filename: str
-    sha256: str
+    build_path: str
+    project_path: str
+    file_name: str
     size: int
+    sha256: str
     provenance: str
     variant_attributes: dict[str, str]
 
@@ -226,16 +229,15 @@ class GradleModelArtifact(TypedDict, total=False):
 class GradleModelProject(TypedDict, total=False):
     build_path: str
     path: str
-    name: str
     directory: str
     group: str
+    name: str
     version: str
-    configurations: list[dict[str, Any]]
     dependencies: list[GradleModelDependency]
     resolved_dependencies: list[GradleResolvedDependency]
+    artifacts: list[GradleModelArtifact]
     constraints: list[GradleDependencyConstraint]
     substitutions: list[GradleDependencySubstitution]
-    artifacts: list[GradleModelArtifact]
 
 
 class GradleIncludedBuild(TypedDict, total=False):
