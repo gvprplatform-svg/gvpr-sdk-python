@@ -276,6 +276,10 @@ class GradlePluginRequest(TypedDict, total=False):
     target_version: str
     target_group: str
     target_name: str
+    target_build_path: str
+    target_project_path: str
+    target_library_name: str
+    target_variant: str
 
 
 class GradlePluginManagement(TypedDict, total=False):
