@@ -61,6 +61,7 @@ def _gradle_materializations_match(lock: Mapping[str, Any], materializations: An
         return len(seen) == len(coordinates) == len(materializations)
 
     expected: dict[str, dict[str, Any]] = {}
+    artifact_files: set[str] = set()
     def key_of(coordinate: str, version: str) -> str:
         return coordinate + "|" + version
     for package in packages:
@@ -78,13 +79,16 @@ def _gradle_materializations_match(lock: Mapping[str, Any], materializations: An
             for artifact in artifacts:
                 if not isinstance(artifact, Mapping):
                     return False
-                entry["files"] += 1
-                entry["bytes"] += artifact.get("size_bytes", 0)
+                variant = artifact.get("variant") or package.get("gradle_variant", "")
+                file_key = key_of(coordinate, version) + "|" + str(variant) + "|" + str(artifact.get("filename", ""))
+                if file_key not in artifact_files:
+                    artifact_files.add(file_key)
+                    entry["files"] += 1
+                    entry["bytes"] += artifact.get("size_bytes", 0)
             if package.get("gradle_variant"):
                 entry["variants"].add(package["gradle_variant"])
         else:
             entry["opaque"] = True
-    artifact_files: set[str] = set()
     for artifact in resolved_artifacts:
         if not isinstance(artifact, Mapping):
             return False
@@ -116,7 +120,7 @@ def _gradle_materializations_match(lock: Mapping[str, Any], materializations: An
             return False
         seen.add(key)
         variants = item.get("gradle_variants") or []
-        if not isinstance(variants, list) or sorted(variants) != sorted(entry["variants"]):
+        if not isinstance(variants, list) or any(not isinstance(value, str) or not value for value in variants) or len(set(variants)) != len(variants) or sorted(variants) != sorted(entry["variants"]):
             return False
         if not isinstance(item.get("files"), int) or item["files"] < 1 or not isinstance(item.get("bytes"), int) or item["bytes"] < 1:
             return False
