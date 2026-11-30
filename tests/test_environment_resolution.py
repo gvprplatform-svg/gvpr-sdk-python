@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from gvpr_sdk import EnvironmentResolutionClient, GvprApiError
+from gvpr_sdk import EnvironmentResolutionClient, GvprApiError, GradleAppliedPlugin, GradlePluginRequest, GradlePluginManagement, GradleVersionCatalog, GradleModel
 
 ORG="123e4567-e89b-12d3-a456-426614174000"
 PROJECT="123e4567-e89b-12d3-a456-426614174001"
@@ -138,3 +138,12 @@ def test_resolution_rejects_container_targets_with_missing_or_mismatched_libc():
         _validate_request({**base, "target": {"os": "windows", "arch": "amd64", "execution_mode": "cloud-container", "libc": "glibc"}})
     valid = {**base, "target": {"os": "linux", "arch": "amd64", "execution_mode": "cloud-container", "libc": "glibc"}}
     assert _validate_request(valid)["target"]["libc"] == "glibc"
+
+def test_gradle_model_metadata_types_are_public():
+    plugin: GradleAppliedPlugin = {"build_path": ":", "project": ":app", "id": "org.example.plugin", "origin": "plugins-block"}
+    request: GradlePluginRequest = {"id": "org.example.plugin", "requested_version": "1.0", "target_version": "2.0", "target_group": "org.example", "target_name": "plugin-impl"}
+    management: GradlePluginManagement = {"build_path": ":", "repositories": [], "included_plugin_builds": [], "resolution_strategy_configured": True, "plugin_requests": [request]}
+    catalog: GradleVersionCatalog = {"build_path": ":", "name": "libs", "versions": [], "libraries": [], "bundles": [], "plugins": []}
+    model: GradleModel = {"schema_version": "gvpr.gradle-model/v1", "plugins": [plugin], "version_catalogs": [catalog], "plugin_management": [management]}
+    assert model["plugins"][0]["id"] == "org.example.plugin"
+    assert model["plugin_management"][0]["plugin_requests"][0]["target_version"] == "2.0"
