@@ -197,6 +197,12 @@ class GradleModelDependency(TypedDict, total=False):
     transitive: bool
 
 
+class GradleCapability(TypedDict, total=False):
+    group: str
+    name: str
+    version: str
+
+
 class GradleResolvedDependency(TypedDict, total=False):
     configuration: str
     requested: str
@@ -210,6 +216,7 @@ class GradleResolvedDependency(TypedDict, total=False):
     is_constraint: bool
     requested_attributes: dict[str, str]
     variant_attributes: dict[str, str]
+    capabilities: list[GradleCapability]
 
 
 class GradleModelArtifact(TypedDict, total=False):
