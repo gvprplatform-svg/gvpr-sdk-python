@@ -201,7 +201,7 @@ class EnvironmentDiscoveryClient:
                 not isinstance(gradle_root_dir, str) or not gradle_root_dir or len(gradle_root_dir.encode("utf-8")) > 1024
                 or gradle_root_dir.startswith("/") or "\\" in gradle_root_dir or ":" in gradle_root_dir
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in gradle_root_dir)
-                or gradle_root_dir != "." and any(part in {"", ".", ".."} for part in gradle_root_dir.split("/"))):
+                or gradle_root_dir != "." and any(part in {"", ".", ".."} or part.lower() == ".git" for part in gradle_root_dir.split("/"))):
             raise TypeError("Gradle root directory must be a safe workspace-relative path.")
         if not 1 <= len(files) <= 4096 or len(runtime_observations) > 64:
             raise TypeError("Discovery file or runtime observation count is outside limits.")
