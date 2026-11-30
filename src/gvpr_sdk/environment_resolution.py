@@ -128,6 +128,7 @@ class PackageSelection(TypedDict, total=False):
 
 
 class GradleLockArtifact(TypedDict, total=False):
+    variant: str
     filename: str
     artifact_id: str
     sha256: str
@@ -186,6 +187,24 @@ class GradleVersionCatalog(TypedDict, total=False):
     plugins: list[dict[str, Any]]
 
 
+class GradleResolvedArtifact(TypedDict, total=False):
+    build_path: str
+    project_path: str
+    configuration: str
+    coordinate: str
+    group: str
+    name: str
+    version: str
+    variant: str
+    filename: str
+    package_id: str
+    version_id: str
+    artifact_id: str
+    sha256: str
+    size_bytes: int
+    variant_attributes: dict[str, str]
+
+
 class GradleModel(TypedDict, total=False):
     schema_version: str
     request_id: str
@@ -216,6 +235,7 @@ class PackageLockfile(TypedDict, total=False):
     target: dict[str, Any]
     target_decisions: list[PackageTargetDecision]
     gradle_model: GradleModel
+    gradle_resolved_artifacts: list[GradleResolvedArtifact]
 
 
 class EnvironmentResolutionResult(TypedDict, total=False):
