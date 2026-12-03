@@ -129,20 +129,31 @@ class FileSyncClient:
         headers = {"Authorization": f"Bearer {token}", "Accept": "application/json", "Cache-Control": "no-store"}
         if body is not None:
             headers["Content-Type"] = "application/json"
+        content = json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body is not None else None
         try:
-            response = self._client.request(
-                method, self._origin + path,
-                content=json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body is not None else None,
-                headers=headers, follow_redirects=False,
-            )
+            with self._client.stream(
+                method, self._origin + path, content=content, headers=headers, follow_redirects=False,
+            ) as response:
+                status_code = response.status_code
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in response.iter_bytes():
+                    total += len(chunk)
+                    if total > 8 * 1024 * 1024:
+                        raise GvprApiError("file-sync", 502, "response_too_large", "File Sync response exceeded 8 MiB.")
+                    chunks.append(chunk)
+                raw = b"".join(chunks)
+        except GvprApiError:
+            raise
         except httpx.HTTPError as exc:
             raise GvprApiError("file-sync", 503, "transport_unavailable", str(exc)) from exc
-        self._client.cookies.clear()
-        if response.status_code < 200 or response.status_code >= 300:
-            raw = response.text[:2048]
-            code, message = "request_failed", raw or "File Sync request failed."
+        finally:
+            self._client.cookies.clear()
+        if status_code < 200 or status_code >= 300:
+            message = raw[:2048].decode("utf-8", errors="replace") or "File Sync request failed."
+            code = "request_failed"
             try:
-                parsed = response.json()
+                parsed = json.loads(raw)
                 if isinstance(parsed, dict):
                     if isinstance(parsed.get("error"), str):
                         code = parsed["error"]
@@ -150,11 +161,11 @@ class FileSyncClient:
                         message = parsed["message"]
             except (ValueError, json.JSONDecodeError):
                 pass
-            raise GvprApiError("file-sync", response.status_code, code, message)
-        if response.status_code == 204:
+            raise GvprApiError("file-sync", status_code, code, message)
+        if status_code == 204:
             return {}
         try:
-            value = response.json()
+            value = json.loads(raw)
         except (ValueError, json.JSONDecodeError) as exc:
             raise GvprApiError("file-sync", 502, "invalid_response", "File Sync returned malformed JSON.") from exc
         if not isinstance(value, dict):
