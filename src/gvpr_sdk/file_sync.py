@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypeAlias
 from urllib.parse import quote
@@ -45,30 +46,37 @@ def _validate_operations(operations: Sequence[Mapping[str, Any]]) -> None:
     if not isinstance(operations, (list, tuple)) or not 1 <= len(operations) <= 4096:
         raise TypeError("File Sync operations must contain 1–4096 entries.")
     seen: set[str] = set()
+    aggregate_payload_bytes = 0
     for operation in operations:
         if not isinstance(operation, Mapping):
             raise TypeError("Each File Sync operation must be an object.")
         path = operation.get("path")
         if (not isinstance(path, str) or not path or len(path.encode("utf-8")) > 1024
+                or unicodedata.normalize("NFC", path) != path
                 or path.startswith("/") or "\\" in path
                 or any(ord(char) < 32 or ord(char) == 127 for char in path)
                 or any(part in {"", ".", ".."} for part in path.split("/"))):
-            raise TypeError("File Sync operation path is invalid.")
+            raise TypeError("File Sync operation path must be NFC-normalized and workspace-relative.")
         if path in seen:
             raise TypeError("File Sync request contains duplicate paths.")
         seen.add(path)
         kind = operation.get("kind")
         payload = operation.get("payload")
         etag = operation.get("base_remote_etag", "")
-        if not isinstance(etag, str) or len(etag) > 128 or any(char in etag for char in "\r\n"):
+        if not isinstance(etag, str) or len(etag) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in etag):
             raise TypeError("File Sync base ETag is invalid.")
         if kind == "upsert":
             if not isinstance(payload, str) or len(payload) > 13_981_016:
                 raise TypeError("Upsert payload must be bounded base64.")
             try:
-                base64.b64decode(payload, validate=True)
+                decoded = base64.b64decode(payload, validate=True)
             except (ValueError, TypeError) as exc:
                 raise TypeError("Upsert payload must be valid base64.") from exc
+            if len(decoded) > 10 * 1024 * 1024:
+                raise TypeError("A File Sync upsert exceeds the 10 MiB decoded file limit.")
+            aggregate_payload_bytes += len(decoded)
+            if aggregate_payload_bytes > 10 * 1024 * 1024:
+                raise TypeError("File Sync session exceeds the 10 MiB aggregate decoded-payload limit.")
         elif kind == "delete":
             if not etag or etag == "*" or payload is not None:
                 raise TypeError("Delete requires a concrete base remote ETag and no payload.")
