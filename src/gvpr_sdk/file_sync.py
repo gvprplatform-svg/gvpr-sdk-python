@@ -63,7 +63,7 @@ def _validate_operations(operations: Sequence[Mapping[str, Any]]) -> None:
         kind = operation.get("kind")
         payload = operation.get("payload")
         etag = operation.get("base_remote_etag", "")
-        if not isinstance(etag, str) or len(etag) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in etag):
+        if not isinstance(etag, str) or len(etag.encode("utf-8")) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in etag):
             raise TypeError("File Sync base ETag is invalid.")
         if kind == "upsert":
             if not isinstance(payload, str) or len(payload) > 13_981_016:
