@@ -80,3 +80,38 @@ def test_file_sync_http_errors_preserve_service_status_and_code():
     assert raised.value.service == "file-sync"
     assert raised.value.status == 409
     assert raised.value.code == "idempotency_conflict"
+
+def test_create_session_rejects_non_nfc_and_aggregate_payload_over_ten_mib_before_network():
+    calls = {"tokens": 0, "requests": 0}
+    def token_provider(*_):
+        calls["tokens"] += 1
+        return "token"
+    def handler(_):
+        calls["requests"] += 1
+        return httpx.Response(202, json={"id": SESSION})
+    with FileSyncClient(file_sync_url="https://sync.example.test", token_provider=token_provider, transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(TypeError):
+            client.create_session(ORG, PROJECT, WORKSPACE, request_id="r", base_revision=0,
+                                  operations=[{"path":"e\u0301.txt","kind":"upsert","payload":""}])
+        payload_a = base64.b64encode(b"a" * (6 * 1024 * 1024)).decode()
+        payload_b = base64.b64encode(b"b" * (5 * 1024 * 1024)).decode()
+        with pytest.raises(TypeError, match="aggregate decoded-payload limit"):
+            client.create_session(ORG, PROJECT, WORKSPACE, request_id="aggregate", base_revision=0,
+                                  operations=[{"path":"a.bin","kind":"upsert","payload":payload_a},
+                                              {"path":"b.bin","kind":"upsert","payload":payload_b}])
+        with pytest.raises(TypeError):
+            client.create_session(ORG, PROJECT, WORKSPACE, request_id="bad\nrequest", base_revision=0,
+                                  operations=[{"path":"a.bin","kind":"upsert","payload":""}])
+    assert calls == {"tokens": 0, "requests": 0}
+
+
+def test_file_sync_response_body_is_bounded():
+    def handler(_):
+        return httpx.Response(200, content=b"x" * (8 * 1024 * 1024 + 1))
+    with FileSyncClient(file_sync_url="https://sync.example.test", token_provider=lambda *_: "token",
+                        transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(GvprApiError) as raised:
+            client.get_session(ORG, PROJECT, WORKSPACE, SESSION)
+    assert raised.value.service == "file-sync"
+    assert raised.value.status == 502
+    assert raised.value.code == "response_too_large"
