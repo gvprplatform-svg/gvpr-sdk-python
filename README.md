@@ -176,3 +176,8 @@ with EnvironmentSyncClient(
 ```
 
 Sessions support read, resume and cooperative cancellation. Cancellation cannot roll back an already activated immutable Registry version. Mutations are never retried automatically.
+
+
+### File Sync request limits and recovery safety
+
+The Python File Sync client matches the File Sync Service admission contract: 1–4,096 unique NFC-normalized relative paths, concrete bounded delete ETags, lowercase SHA-256 base digests, a 10 MiB per-file and aggregate decoded-payload budget, and a 10 MiB manual conflict replacement ceiling. Request IDs are bounded to 128 UTF-8 bytes and reject control characters. Responses are streamed and capped at 8 MiB before JSON parsing; the configured HTTPX timeout applies while streaming. Mutations are never automatically retried.
