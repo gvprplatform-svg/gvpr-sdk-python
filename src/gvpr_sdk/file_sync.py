@@ -176,7 +176,7 @@ class FileSyncClient:
         self, organization_id: str, project_id: str, workspace_id: str, *,
         request_id: str, base_revision: int, operations: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
-        if not isinstance(request_id, str) or not request_id or request_id.strip() != request_id or len(request_id) > 128:
+        if not isinstance(request_id, str) or not request_id or request_id.strip() != request_id or len(request_id.encode("utf-8")) > 128:
             raise TypeError("File Sync requires a stable request ID of 1–128 characters.")
         if not isinstance(base_revision, int) or isinstance(base_revision, bool) or base_revision < 0:
             raise TypeError("File Sync base revision must be a non-negative integer.")
