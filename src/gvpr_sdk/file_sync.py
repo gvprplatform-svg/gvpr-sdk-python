@@ -176,7 +176,7 @@ class FileSyncClient:
         self, organization_id: str, project_id: str, workspace_id: str, *,
         request_id: str, base_revision: int, operations: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
-        if not isinstance(request_id, str) or not request_id or request_id.strip() != request_id or len(request_id.encode("utf-8")) > 128:
+        if not isinstance(request_id, str) or not request_id or request_id.strip() != request_id or len(request_id.encode("utf-8")) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in request_id):
             raise TypeError("File Sync requires a stable request ID of 1–128 characters.")
         if not isinstance(base_revision, int) or isinstance(base_revision, bool) or base_revision < 0:
             raise TypeError("File Sync base revision must be a non-negative integer.")
@@ -226,12 +226,16 @@ class FileSyncClient:
         if resolution not in _RESOLUTIONS:
             raise TypeError("Unsupported File Sync conflict resolution.")
         if resolution == "manual":
-            if not isinstance(replacement_content, str):
-                raise TypeError("Manual resolution requires base64 replacement content.")
+            if not isinstance(replacement_content, str) or len(replacement_content) > 13_981_016:
+                raise TypeError("Manual resolution requires bounded base64 replacement content.")
             try:
-                base64.b64decode(replacement_content, validate=True)
+                decoded = base64.b64decode(replacement_content, validate=True)
             except (ValueError, TypeError) as exc:
                 raise TypeError("Manual replacement content must be valid base64.") from exc
+            if len(decoded) > 10 * 1024 * 1024:
+                raise TypeError("Manual replacement content exceeds the 10 MiB decoded file limit.")
+        elif replacement_content is not None:
+            raise TypeError("Replacement content is only valid for manual resolution.")
         body: dict[str, Any] = {"resolution": resolution}
         if replacement_content is not None:
             body["replacement_content"] = replacement_content
