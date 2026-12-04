@@ -8,7 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from .errors import GvprApiError
-from .transport import bounded_json_body
+from .transport import bounded_json_body, bounded_request
 
 EnvironmentSyncTokenProvider = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-environment-sync-service"
@@ -136,7 +136,7 @@ class EnvironmentSyncClient:
         if body is not None:
             headers["Content-Type"] = "application/json"
         try:
-            response = self._client.request(method, self._origin + path, content=bounded_json_body(body, "environment-sync") if body is not None else None, headers=headers,
+            response = bounded_request(self._client, method, self._origin + path, service="environment-sync", max_response_bytes=256 * 1024, content=bounded_json_body(body, "environment-sync") if body is not None else None, headers=headers,
                                             follow_redirects=False)
         except httpx.HTTPError as exc:
             raise GvprApiError("environment-sync", 503, "transport_unavailable", str(exc)) from exc
