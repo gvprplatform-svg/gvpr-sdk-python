@@ -181,3 +181,8 @@ Sessions support read, resume and cooperative cancellation. Cancellation cannot 
 ### File Sync request limits and recovery safety
 
 The Python File Sync client matches the File Sync Service admission contract: 1–4,096 unique NFC-normalized relative paths, concrete bounded delete ETags, lowercase SHA-256 base digests, a 10 MiB per-file and aggregate decoded-payload budget, and a 10 MiB manual conflict replacement ceiling. Request IDs are bounded to 128 UTF-8 bytes and reject control characters. Responses are streamed and capped at 8 MiB before JSON parsing; the configured HTTPX timeout applies while streaming. Mutations are never automatically retried.
+
+
+## Bounded service request transport
+
+All Python SDK service clients enforce a 16 MiB maximum serialized request body before dispatch. JSON is measured after UTF-8 encoding, binary/text bodies are measured by their actual encoded byte length, and File Sync retains its stricter 10 MiB aggregate decoded payload contract. The new transport regression tests are included in the normal pytest suite. Existing service-specific response streaming and response-size controls remain in place where implemented; response buffering in the non-File-Sync clients remains a separate hardening item.
