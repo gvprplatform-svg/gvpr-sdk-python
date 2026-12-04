@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .errors import GvprApiError
+from .transport import bounded_json_body
 
 BuildTokenProvider = Callable[[str, tuple[str, ...]], str]
 _AUDIENCE = "gavlix-build-service"
@@ -433,7 +434,7 @@ class BuildClient:
         token = self._token_provider(_AUDIENCE, scopes)
         path = "/v1/builds/executions/" + "/".join(values) + suffix
         try:
-            response = self._client.request(method, self._origin + path, json={} if method == "POST" else None,
+            response = self._client.request(method, self._origin + path, content=bounded_json_body({}, "build") if method == "POST" else None,
                                             headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
                                                      "Cache-Control": "no-store"}, timeout=httpx.Timeout(30.0),
                                             follow_redirects=False)
