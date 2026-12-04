@@ -11,6 +11,7 @@ from urllib.parse import quote
 import httpx
 
 from .errors import GvprApiError
+from .transport import bounded_body
 
 FileSyncTokenProvider: TypeAlias = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-file-sync-service"
@@ -130,6 +131,7 @@ class FileSyncClient:
         if body is not None:
             headers["Content-Type"] = "application/json"
         content = json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body is not None else None
+        content = bounded_body(content, "file-sync")
         try:
             with self._client.stream(
                 method, self._origin + path, content=content, headers=headers, follow_redirects=False,
