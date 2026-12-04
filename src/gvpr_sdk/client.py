@@ -12,6 +12,8 @@ from urllib.parse import quote, urlencode
 
 import httpx
 
+from .transport import bounded_body
+
 from .errors import GvprApiError
 from .types import (
     CancelResult, ExecutionAttachResponse, FileEntry, FileList, ReadFileResult,
@@ -163,6 +165,7 @@ class GvprClient:
             raise TypeError("GVPR API path is invalid.")
         if any(part in {".", ".."} for part in path.split("?", 1)[0].split("/")):
             raise TypeError("GVPR API path contains a traversal segment.")
+        body = bounded_body(body, service)
         audience = _EXEC_AUD if service == "execution" else _VFS_AUD
         origin = self._execution_origin if service == "execution" else self._vfs_origin
         token = self._token_provider(audience, tuple(scopes))
