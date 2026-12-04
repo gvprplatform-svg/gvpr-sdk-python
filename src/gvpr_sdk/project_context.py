@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, urlencode
 import httpx
 
 from .errors import GvprApiError
+from .transport import bounded_json_body
 
 ProjectContextTokenProvider: TypeAlias = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-project-context-service"
@@ -123,7 +124,7 @@ class ProjectContextClient:
         if body is not None:
             headers["Content-Type"] = "application/json"
         try:
-            response = self._client.request(method, self._origin + path, content=json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body is not None else None, headers=headers, follow_redirects=False)
+            response = self._client.request(method, self._origin + path, content=bounded_json_body(body, "project-context") if body is not None else None, headers=headers, follow_redirects=False)
         except httpx.HTTPError as exc:
             raise GvprApiError("project-context", 503, "transport_unavailable", str(exc)) from exc
         self._client.cookies.clear()
