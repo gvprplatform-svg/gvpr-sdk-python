@@ -12,7 +12,7 @@ from urllib.parse import quote, urlencode
 
 import httpx
 
-from .transport import bounded_body
+from .transport import bounded_body, bounded_request
 
 from .errors import GvprApiError
 from .types import (
@@ -180,8 +180,8 @@ class GvprClient:
         if content_type:
             request_headers["Content-Type"] = content_type
         try:
-            response = self._client.request(
-                method, origin + path, content=body, headers=request_headers,
+            response = bounded_request(
+                self._client, method, origin + path, service=service, max_response_bytes=40 * 1024 * 1024, content=body, headers=request_headers,
                 follow_redirects=False,
             )
         except httpx.HTTPError as exc:
