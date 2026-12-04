@@ -436,7 +436,7 @@ class BuildClient:
         try:
             response = self._client.request(method, self._origin + path, content=bounded_json_body({}, "build") if method == "POST" else None,
                                             headers={"Authorization": f"Bearer {token}", "Accept": "application/json",
-                                                     "Cache-Control": "no-store"}, timeout=httpx.Timeout(30.0),
+                                                     "Cache-Control": "no-store", **({"Content-Type": "application/json"} if method == "POST" else {})}, timeout=httpx.Timeout(30.0),
                                             follow_redirects=False)
         except httpx.HTTPError as exc:
             raise GvprApiError("build", 503, "transport_unavailable", str(exc)) from exc
