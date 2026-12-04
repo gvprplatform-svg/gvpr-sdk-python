@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 import httpx
 
 from .errors import GvprApiError
-from .transport import bounded_json_body
+from .transport import bounded_json_body, bounded_request
 
 SourceControlTokenProvider: TypeAlias = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-source-control-integration-service"
@@ -107,8 +107,8 @@ class SourceControlClient:
         if body is not None:
             headers["Content-Type"] = "application/json"
         try:
-            response = self._client.request(
-                method, self._origin + path,
+            response = bounded_request(
+                self._client, method, self._origin + path, service="source-control", max_response_bytes=8 * 1024 * 1024,
                 content=bounded_json_body(body, "source-control") if body is not None else None,
                 headers=headers, follow_redirects=False,
             )
