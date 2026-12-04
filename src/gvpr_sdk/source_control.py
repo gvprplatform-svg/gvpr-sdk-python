@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 import httpx
 
 from .errors import GvprApiError
+from .transport import bounded_json_body
 
 SourceControlTokenProvider: TypeAlias = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-source-control-integration-service"
@@ -108,7 +109,7 @@ class SourceControlClient:
         try:
             response = self._client.request(
                 method, self._origin + path,
-                content=json.dumps(body, separators=(",", ":"), ensure_ascii=False) if body is not None else None,
+                content=bounded_json_body(body, "source-control") if body is not None else None,
                 headers=headers, follow_redirects=False,
             )
         except httpx.HTTPError as exc:
