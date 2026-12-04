@@ -12,6 +12,7 @@ from urllib.parse import quote
 import httpx
 
 from .errors import GvprApiError
+from .transport import bounded_json_body
 
 EnvironmentDiscoveryTokenProvider = Callable[[str, Sequence[str]], str]
 _AUDIENCE = "gavlix-environment-discovery-service"
@@ -154,7 +155,7 @@ class EnvironmentDiscoveryClient:
         if body is not None:
             headers["Content-Type"] = "application/json"
         try:
-            response = self._client.request(method, self._origin + path, json=body, headers=headers,
+            response = self._client.request(method, self._origin + path, content=bounded_json_body(body, "environment-discovery") if body is not None else None, headers=headers,
                                             follow_redirects=False)
         except httpx.HTTPError as exc:
             raise GvprApiError("environment-discovery", 503, "transport_unavailable", str(exc)) from exc
