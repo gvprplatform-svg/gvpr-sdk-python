@@ -62,6 +62,9 @@ def _validate_operations(operations: Sequence[Mapping[str, Any]]) -> None:
             raise TypeError("File Sync request contains duplicate paths.")
         seen.add(path)
         kind = operation.get("kind")
+        mode = operation.get("mode")
+        if mode is not None and mode not in {"100644", "100755", "120000"}:
+            raise TypeError("File Sync Git mode is unsupported.")
         payload = operation.get("payload")
         etag = operation.get("base_remote_etag", "")
         if not isinstance(etag, str) or len(etag.encode("utf-8")) > 128 or any(ord(char) < 32 or ord(char) == 127 for char in etag):
@@ -79,8 +82,8 @@ def _validate_operations(operations: Sequence[Mapping[str, Any]]) -> None:
             if aggregate_payload_bytes > 10 * 1024 * 1024:
                 raise TypeError("File Sync session exceeds the 10 MiB aggregate decoded-payload limit.")
         elif kind == "delete":
-            if not etag or etag == "*" or payload is not None:
-                raise TypeError("Delete requires a concrete base remote ETag and no payload.")
+            if not etag or etag == "*" or payload is not None or mode is not None:
+                raise TypeError("Delete requires a concrete base remote ETag and no payload or Git mode.")
         else:
             raise TypeError("File Sync operation kind must be upsert or delete.")
         digest = operation.get("base_digest")
