@@ -115,3 +115,25 @@ def test_file_sync_response_body_is_bounded():
     assert raised.value.service == "file-sync"
     assert raised.value.status == 502
     assert raised.value.code == "response_too_large"
+
+def test_file_sync_preserves_supported_git_modes_and_rejects_gitlinks():
+    seen = {}
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(202, json={"id": SESSION, "state": "queued"})
+    with FileSyncClient(file_sync_url="https://sync.example.test", token_provider=lambda *_: "token",
+                        transport=httpx.MockTransport(handler)) as client:
+        client.create_session(
+            ORG, PROJECT, WORKSPACE, request_id="mode-1", base_revision=0,
+            operations=[
+                {"path":"bin/tool","kind":"upsert","mode":"100755","payload":base64.b64encode(b"#!/bin/sh").decode()},
+                {"path":"docs/current","kind":"upsert","mode":"120000","payload":base64.b64encode(b"../manual/current.md").decode()},
+            ],
+        )
+        assert [item["mode"] for item in seen["body"]["operations"]] == ["100755", "120000"]
+        with pytest.raises(TypeError):
+            client.create_session(ORG, PROJECT, WORKSPACE, request_id="mode-2", base_revision=0,
+                                  operations=[{"path":"module","kind":"upsert","mode":"160000","payload":""}])
+        with pytest.raises(TypeError):
+            client.create_session(ORG, PROJECT, WORKSPACE, request_id="mode-3", base_revision=0,
+                                  operations=[{"path":"module","kind":"delete","mode":"100755","base_remote_etag":"etag"}])
